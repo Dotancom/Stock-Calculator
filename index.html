@@ -136,7 +136,7 @@
           <div class="grid grid-cols-2 gap-2.5">
             <div>
               <label for="input-symbol" class="block text-xs text-slate-400 mb-1">שם הסימבול</label>
-              <input id="input-symbol" type="text" maxlength="12" value="AAPL" placeholder="למשל AAPL, NVDA" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2 text-sm font-semibold text-white placeholder-slate-500 focus:outline-none focus:border-sky-400 uppercase num-ltr text-right" />
+              <input id="input-symbol" type="text" maxlength="12" value="AAPL" placeholder="למשל AAPL, NVDA" dir="ltr" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2 text-sm font-semibold text-white placeholder-slate-500 focus:outline-none focus:border-sky-400 uppercase text-left" />
             </div>
             <div>
               <label for="input-date" class="block text-xs text-slate-400 mb-1">תאריך</label>
@@ -158,20 +158,20 @@
               <label for="input-buy-price" class="block text-xs text-slate-400 mb-1">מחיר קנייה למניה</label>
               <div class="relative">
                 <span class="currency-prefix absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">$</span>
-                <input id="input-buy-price" type="number" step="any" min="0" value="150" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl pr-3 pl-7 py-2.5 text-sm font-semibold text-white focus:outline-none focus:border-sky-400 num-ltr text-right" />
+                <input id="input-buy-price" type="number" step="any" min="0" value="150" dir="ltr" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl pr-3 pl-7 py-2.5 text-sm font-semibold text-white focus:outline-none focus:border-sky-400 text-left" />
               </div>
             </div>
 
             <div id="qty-wrapper">
               <label for="input-qty" class="block text-xs text-slate-400 mb-1">כמות מניות</label>
-              <input id="input-qty" type="number" step="any" min="0" value="10" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-semibold text-white focus:outline-none focus:border-sky-400 num-ltr text-right" />
+              <input id="input-qty" type="number" step="any" min="0" value="10" dir="ltr" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-semibold text-white focus:outline-none focus:border-sky-400 text-left" />
             </div>
 
             <div id="amount-wrapper" class="hidden">
               <label for="input-invest-amount" class="block text-xs text-slate-400 mb-1">סכום השקעה</label>
               <div class="relative">
                 <span class="currency-prefix absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">$</span>
-                <input id="input-invest-amount" type="number" step="any" min="0" value="1500" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl pr-3 pl-7 py-2.5 text-sm font-semibold text-white focus:outline-none focus:border-sky-400 num-ltr text-right" />
+                <input id="input-invest-amount" type="number" step="any" min="0" value="1500" dir="ltr" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl pr-3 pl-7 py-2.5 text-sm font-semibold text-white focus:outline-none focus:border-sky-400 text-left" />
               </div>
             </div>
           </div>
@@ -194,7 +194,7 @@
             </div>
             <div class="relative">
               <span class="currency-prefix absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">$</span>
-              <input id="input-sell-price" type="number" step="any" min="0" value="172.5" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl pr-3 pl-7 py-2.5 text-sm font-semibold text-white focus:outline-none focus:border-sky-400 num-ltr text-right" />
+              <input id="input-sell-price" type="number" step="any" min="0" value="172.5" dir="ltr" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl pr-3 pl-7 py-2.5 text-sm font-semibold text-white focus:outline-none focus:border-sky-400 text-left" />
             </div>
             <div id="price-fetch-status" class="hidden mt-1.5 text-[11px] rounded-lg px-2.5 py-1.5 bg-slate-900/90 border border-slate-700/80 text-slate-300 flex items-center justify-between gap-2">
               <span id="price-fetch-msg"></span>
@@ -235,11 +235,11 @@
               <div class="grid grid-cols-2 gap-2.5">
                 <div>
                   <label for="input-buy-fee" class="block text-[11px] text-slate-400 mb-1">עמלת קנייה</label>
-                  <input id="input-buy-fee" type="number" step="any" min="0" value="0" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-400 num-ltr text-right" />
+                  <input id="input-buy-fee" type="number" step="any" min="0" value="0" dir="ltr" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-400 text-left" />
                 </div>
                 <div>
                   <label for="input-sell-fee" class="block text-[11px] text-slate-400 mb-1">עמלת מכירה</label>
-                  <input id="input-sell-fee" type="number" step="any" min="0" value="0" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-400 num-ltr text-right" />
+                  <input id="input-sell-fee" type="number" step="any" min="0" value="0" dir="ltr" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-400 text-left" />
                 </div>
               </div>
 
@@ -250,7 +250,7 @@
                 </div>
                 <div class="flex items-center gap-2">
                   <div class="relative w-16">
-                    <input id="input-tax-rate" type="number" step="any" min="0" max="100" value="25" class="w-full bg-slate-800 border border-slate-700 rounded-lg pr-2 pl-5 py-1 text-xs text-white text-right num-ltr focus:outline-none focus:border-sky-400" />
+                    <input id="input-tax-rate" type="number" step="any" min="0" max="100" value="25" dir="ltr" class="w-full bg-slate-800 border border-slate-700 rounded-lg pr-2 pl-5 py-1 text-xs text-white text-left focus:outline-none focus:border-sky-400" />
                     <span class="absolute left-1.5 top-1/2 -translate-y-1/2 text-[11px] text-slate-400">%</span>
                   </div>
                   <button type="button" id="toggle-tax-btn" aria-pressed="false" class="w-11 h-6 rounded-full bg-slate-700 relative transition-colors">
@@ -319,11 +319,11 @@
             <div class="grid grid-cols-2 gap-2.5">
               <div>
                 <label for="dca-cur-shares" class="block text-[11px] text-slate-400 mb-1">כמות מניות</label>
-                <input id="dca-cur-shares" type="number" step="any" min="0" value="10" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-semibold text-white num-ltr text-right focus:outline-none focus:border-sky-400" />
+                <input id="dca-cur-shares" type="number" step="any" min="0" value="10" dir="ltr" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-semibold text-white text-left focus:outline-none focus:border-sky-400" />
               </div>
               <div>
                 <label for="dca-cur-price" class="block text-[11px] text-slate-400 mb-1">מחיר קנייה ממוצע</label>
-                <input id="dca-cur-price" type="number" step="any" min="0" value="150" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-semibold text-white num-ltr text-right focus:outline-none focus:border-sky-400" />
+                <input id="dca-cur-price" type="number" step="any" min="0" value="150" dir="ltr" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-semibold text-white text-left focus:outline-none focus:border-sky-400" />
               </div>
             </div>
           </div>
@@ -336,11 +336,11 @@
             <div class="grid grid-cols-2 gap-2.5">
               <div>
                 <label for="dca-add-shares" class="block text-[11px] text-slate-400 mb-1">כמות נוספת</label>
-                <input id="dca-add-shares" type="number" step="any" min="0" value="10" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-semibold text-white num-ltr text-right focus:outline-none focus:border-sky-400" />
+                <input id="dca-add-shares" type="number" step="any" min="0" value="10" dir="ltr" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-semibold text-white text-left focus:outline-none focus:border-sky-400" />
               </div>
               <div>
                 <label for="dca-add-price" class="block text-[11px] text-slate-400 mb-1">מחיר רכישה חדש</label>
-                <input id="dca-add-price" type="number" step="any" min="0" value="120" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-semibold text-white num-ltr text-right focus:outline-none focus:border-sky-400" />
+                <input id="dca-add-price" type="number" step="any" min="0" value="120" dir="ltr" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-semibold text-white text-left focus:outline-none focus:border-sky-400" />
               </div>
             </div>
           </div>
@@ -1280,14 +1280,26 @@
       async function syncTradeToSheets(action, payload) {
         if (!state.sheetsUrl) return;
         try {
-          await fetch(state.sheetsUrl, {
+          const res = await fetch(state.sheetsUrl, {
             method: 'POST',
+            redirect: 'follow',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
             body: JSON.stringify({ action, data: payload })
           });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
           updateSheetsBadge('מסונכרן ✓', true);
         } catch (err) {
-          updateSheetsBadge('שגיאת סנכרון', false);
+          try {
+            await fetch(state.sheetsUrl, {
+              method: 'POST',
+              mode: 'no-cors',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({ action, data: payload })
+            });
+            updateSheetsBadge('נשלח לגיליון ✓', true);
+          } catch (err2) {
+            updateSheetsBadge('שגיאת סנכרון', false);
+          }
         }
       }
 
