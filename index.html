@@ -354,7 +354,11 @@
 
       <!-- TAB 3: HISTORY / PORTFOLIO -->
       <section id="view-history" class="hidden space-y-4">
-        <div class="glass-card rounded-2xl p-4">
+        <!-- Symbol Filter Chips -->
+        <div id="symbol-filter-bar" class="flex items-center gap-1.5 overflow-x-auto pb-1"></div>
+
+        <!-- Overall Portfolio Summary (when ALL selected) -->
+        <div id="hist-all-summary" class="glass-card rounded-2xl p-4">
           <div class="flex items-center justify-between mb-2">
             <span class="text-xs text-slate-400">סה"כ רווח / הפסד שמור</span>
             <button type="button" id="clear-history-btn" class="text-[11px] text-rose-400 hover:text-rose-300 hidden">נקה הכל</button>
@@ -373,6 +377,48 @@
               <div class="text-[11px] text-slate-400">אחוז הצלחה</div>
               <div id="hist-winrate" class="text-sm font-bold text-slate-200 num-ltr">0%</div>
             </div>
+          </div>
+        </div>
+
+        <!-- Filtered Symbol Position Summary (when a specific symbol is selected) -->
+        <div id="hist-symbol-summary" class="hidden glass-card rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-xs text-slate-400">סיכום פוזיציה:</span>
+              <span id="pos-symbol-title" class="text-base font-extrabold text-white mr-1 num-ltr">NIO</span>
+            </div>
+            <span id="pos-roi-badge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 num-ltr">+0.00%</span>
+          </div>
+
+          <div class="flex items-baseline justify-between">
+            <div id="pos-profit-display" class="text-2xl font-extrabold text-emerald-400 num-ltr">+$0.00</div>
+            <div class="text-left">
+              <div class="text-[11px] text-slate-400">סה"כ מניות</div>
+              <div id="pos-total-shares" class="text-sm font-bold text-white num-ltr">0</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 pt-2.5 border-t border-slate-700/60 text-center">
+            <div class="bg-slate-900/60 rounded-xl p-2">
+              <div class="text-[11px] text-slate-400">מחיר קנייה ממוצע</div>
+              <div id="pos-avg-buy" class="text-sm font-bold text-sky-400 mt-0.5 num-ltr">$0.00</div>
+            </div>
+            <div class="bg-slate-900/60 rounded-xl p-2">
+              <div class="text-[11px] text-slate-400">עלות כוללת</div>
+              <div id="pos-total-cost" class="text-sm font-bold text-slate-100 mt-0.5 num-ltr">$0.00</div>
+            </div>
+          </div>
+
+          <!-- Current / Check Price + Live Fetch -->
+          <div class="pt-2 border-t border-slate-800 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <label for="pos-current-price" class="text-[11px] text-slate-400">מחיר נוכחי לבדיקה</label>
+              <button type="button" id="pos-fetch-live-btn" class="px-2 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 text-sky-300 text-[11px] font-semibold flex items-center gap-1 transition">
+                <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+                משוך מחיר חי
+              </button>
+            </div>
+            <input id="pos-current-price" type="number" step="any" min="0" dir="ltr" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm font-semibold text-white text-left focus:outline-none focus:border-sky-400" />
           </div>
         </div>
 
@@ -461,7 +507,7 @@
       </button>
       <button type="button" data-tab="history" class="nav-tab text-slate-400 flex flex-col items-center justify-center py-1.5 rounded-xl transition">
         <i data-lucide="history" class="w-5 h-5 mb-0.5"></i>
-        <span class="text-[11px] font-semibold">היסטוריה</span>
+        <span class="text-[11px] font-semibold">תיק והיסטוריה</span>
         <span class="tab-indicator w-5 h-0.5 bg-sky-400 rounded-full mt-0.5"></span>
       </button>
     </nav>
@@ -483,6 +529,8 @@
         advancedOpen: false,
         sheetsOpen: false,
         activeTab: 'calc',
+        selectedSymbolFilter: 'ALL',
+        symbolCheckPrices: {},
         apiKey: '',
         sheetsUrl: '',
         trades: []
@@ -581,6 +629,17 @@
         histCount: document.getElementById('hist-count'),
         histRoi: document.getElementById('hist-roi'),
         histWinrate: document.getElementById('hist-winrate'),
+        symbolFilterBar: document.getElementById('symbol-filter-bar'),
+        histAllSummary: document.getElementById('hist-all-summary'),
+        histSymbolSummary: document.getElementById('hist-symbol-summary'),
+        posSymbolTitle: document.getElementById('pos-symbol-title'),
+        posRoiBadge: document.getElementById('pos-roi-badge'),
+        posProfitDisplay: document.getElementById('pos-profit-display'),
+        posTotalShares: document.getElementById('pos-total-shares'),
+        posAvgBuy: document.getElementById('pos-avg-buy'),
+        posTotalCost: document.getElementById('pos-total-cost'),
+        posCurrentPrice: document.getElementById('pos-current-price'),
+        posFetchLiveBtn: document.getElementById('pos-fetch-live-btn'),
         historyList: document.getElementById('history-list'),
         clearHistoryBtn: document.getElementById('clear-history-btn'),
         exportCsvBtn: document.getElementById('export-csv-btn'),
@@ -814,11 +873,85 @@
         return { totalShares, avgPrice };
       }
 
+      function renderSymbolFilterBar() {
+        const bar = els.symbolFilterBar;
+        bar.innerHTML = '';
+        if (state.trades.length === 0) return;
+
+        const symbols = Array.from(new Set(state.trades.map(t => (t.symbol || '').trim().toUpperCase()).filter(Boolean))).sort();
+        if (state.selectedSymbolFilter !== 'ALL' && !symbols.includes(state.selectedSymbolFilter)) {
+          state.selectedSymbolFilter = 'ALL';
+        }
+
+        const options = ['ALL', ...symbols];
+        options.forEach(sym => {
+          const active = state.selectedSymbolFilter === sym;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.setAttribute('data-filter-sym', sym);
+          btn.className = `px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 transition ${active ? 'bg-sky-500 text-slate-950' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}`;
+          btn.textContent = sym === 'ALL' ? 'הכל' : sym;
+          bar.appendChild(btn);
+        });
+      }
+
+      function updatePositionSummary(filteredTrades) {
+        const sym = state.selectedSymbolFilter;
+        if (sym === 'ALL' || filteredTrades.length === 0) {
+          els.histAllSummary.classList.remove('hidden');
+          els.histSymbolSummary.classList.add('hidden');
+          return;
+        }
+
+        els.histAllSummary.classList.add('hidden');
+        els.histSymbolSummary.classList.remove('hidden');
+
+        let totalShares = 0;
+        let weightedBuySum = 0;
+        let totalCost = 0;
+        let latestSellPrice = 0;
+
+        filteredTrades.forEach((t, idx) => {
+          const sh = Number(t.shares) || 0;
+          const bp = Number(t.buyPrice) || 0;
+          totalShares += sh;
+          weightedBuySum += sh * bp;
+          totalCost += Number(t.totalBuy) || (sh * bp);
+          if (idx === 0) latestSellPrice = Number(t.sellPrice) || bp;
+        });
+
+        const avgBuy = totalShares > 0 ? weightedBuySum / totalShares : 0;
+        if (state.symbolCheckPrices[sym] === undefined) {
+          state.symbolCheckPrices[sym] = latestSellPrice;
+          els.posCurrentPrice.value = Number(latestSellPrice.toFixed(2));
+        } else if (document.activeElement !== els.posCurrentPrice) {
+          els.posCurrentPrice.value = state.symbolCheckPrices[sym];
+        }
+
+        const checkPrice = num(els.posCurrentPrice.value);
+        const currentValue = checkPrice * totalShares;
+        const posProfit = currentValue - totalCost;
+        const posRoi = totalCost > 0 ? (posProfit / totalCost) * 100 : 0;
+        const isProfit = posProfit >= 0;
+
+        els.posSymbolTitle.textContent = sym;
+        els.posTotalShares.textContent = totalShares.toLocaleString('en-US', { maximumFractionDigits: 4 });
+        els.posAvgBuy.textContent = fmtMoney(avgBuy);
+        els.posTotalCost.textContent = fmtMoney(totalCost);
+        els.posProfitDisplay.textContent = fmtMoney(posProfit, true);
+        els.posProfitDisplay.className = `text-2xl font-extrabold num-ltr ${isProfit ? 'text-emerald-400' : 'text-rose-400'}`;
+        els.posRoiBadge.textContent = fmtPct(posRoi);
+        els.posRoiBadge.className = `text-xs font-bold px-2.5 py-0.5 rounded-full num-ltr ${isProfit ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400'}`;
+      }
+
       function renderHistory() {
         const list = els.historyList;
         list.innerHTML = '';
+        renderSymbolFilterBar();
 
         if (state.trades.length === 0) {
+          els.histAllSummary.classList.remove('hidden');
+          els.histSymbolSummary.classList.add('hidden');
           els.clearHistoryBtn.classList.add('hidden');
           els.histTotalProfit.textContent = fmtMoney(0);
           els.histTotalProfit.className = 'text-2xl font-extrabold text-slate-100 num-ltr';
@@ -841,35 +974,41 @@
 
         els.clearHistoryBtn.classList.remove('hidden');
 
+        const filtered = state.selectedSymbolFilter === 'ALL'
+          ? state.trades
+          : state.trades.filter(t => (t.symbol || '').trim().toUpperCase() === state.selectedSymbolFilter);
+
+        updatePositionSummary(filtered);
+
         let sumBuy = 0;
         let sumNet = 0;
         let wins = 0;
 
-        state.trades.forEach((t) => {
-          sumBuy += t.totalBuy;
-          sumNet += t.netProfit;
-          if (t.netProfit >= 0) wins += 1;
+        filtered.forEach((t) => {
+          sumBuy += Number(t.totalBuy) || 0;
+          sumNet += Number(t.netProfit) || 0;
+          if ((Number(t.netProfit) || 0) >= 0) wins += 1;
 
-          const isWin = t.netProfit >= 0;
+          const isWin = (Number(t.netProfit) || 0) >= 0;
           const card = document.createElement('div');
           card.className = 'glass-card rounded-2xl p-3.5 flex items-center justify-between gap-3';
           card.innerHTML = `
             <div class="min-w-0 flex-1">
               <div class="flex items-center gap-2">
                 <span class="text-sm font-bold text-white truncate">${t.symbol || 'מניה'}</span>
-                <span class="text-[11px] text-slate-400 num-ltr">${t.shares.toFixed(2).replace(/\.?0+$/, '')} יח'</span>
+                <span class="text-[11px] text-slate-400 num-ltr">${Number(t.shares).toFixed(2).replace(/\.?0+$/, '')} יח'</span>
                 ${t.date ? `<span class="text-[11px] text-slate-500 num-ltr">${t.date}</span>` : ''}
               </div>
               <div class="text-xs text-slate-400 mt-0.5 num-ltr">
-                ${t.currency}${t.buyPrice.toFixed(2)} → ${t.currency}${t.sellPrice.toFixed(2)}
+                ${t.currency}${Number(t.buyPrice).toFixed(2)} → ${t.currency}${Number(t.sellPrice).toFixed(2)}
               </div>
             </div>
             <div class="text-left">
               <div class="text-sm font-bold num-ltr ${isWin ? 'text-emerald-400' : 'text-rose-400'}">
-                ${isWin ? '+' : '-'}${t.currency}${Math.abs(t.netProfit).toFixed(2)}
+                ${isWin ? '+' : '-'}${t.currency}${Math.abs(Number(t.netProfit) || 0).toFixed(2)}
               </div>
               <div class="text-[11px] font-semibold num-ltr ${isWin ? 'text-emerald-400/80' : 'text-rose-400/80'}">
-                ${fmtPct(t.netRoi)}
+                ${fmtPct(Number(t.netRoi) || 0)}
               </div>
             </div>
             <div class="flex items-center gap-1">
@@ -885,11 +1024,11 @@
         });
 
         const totalRoi = sumBuy > 0 ? (sumNet / sumBuy) * 100 : 0;
-        const winrate = (wins / state.trades.length) * 100;
+        const winrate = filtered.length > 0 ? (wins / filtered.length) * 100 : 0;
 
         els.histTotalProfit.textContent = fmtMoney(sumNet, true);
         els.histTotalProfit.className = `text-2xl font-extrabold num-ltr ${sumNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
-        els.histCount.textContent = String(state.trades.length);
+        els.histCount.textContent = String(filtered.length);
         els.histRoi.textContent = fmtPct(totalRoi);
         els.histWinrate.textContent = `${winrate.toFixed(0)}%`;
 
@@ -1045,6 +1184,50 @@
         switchTab('calc');
         renderCalc();
         showToast('נתוני המיצוע הועברו למחשבון');
+      });
+
+      // Symbol Filter Bar Click
+      els.symbolFilterBar.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-filter-sym]');
+        if (!btn) return;
+        state.selectedSymbolFilter = btn.getAttribute('data-filter-sym');
+        renderHistory();
+      });
+
+      els.posCurrentPrice.addEventListener('input', () => {
+        const sym = state.selectedSymbolFilter;
+        if (sym !== 'ALL') {
+          state.symbolCheckPrices[sym] = els.posCurrentPrice.value;
+          const filtered = state.trades.filter(t => (t.symbol || '').trim().toUpperCase() === sym);
+          updatePositionSummary(filtered);
+        }
+      });
+
+      els.posFetchLiveBtn.addEventListener('click', async () => {
+        const sym = state.selectedSymbolFilter;
+        if (sym === 'ALL') return;
+        if (!state.apiKey) {
+          showToast('הזן מפתח Finnhub בלשונית המחשבון תחילה');
+          return;
+        }
+        try {
+          const url = `https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(sym)}&token=${encodeURIComponent(state.apiKey)}`;
+          const res = await fetch(url);
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const data = await res.json();
+          if (data && typeof data.c === 'number' && data.c > 0) {
+            const liveVal = Number(data.c.toFixed(2));
+            state.symbolCheckPrices[sym] = liveVal;
+            els.posCurrentPrice.value = liveVal;
+            const filtered = state.trades.filter(t => (t.symbol || '').trim().toUpperCase() === sym);
+            updatePositionSummary(filtered);
+            showToast(`עודכן מחיר ${sym}: ${state.currency}${liveVal.toFixed(2)}`);
+          } else {
+            showToast(`לא נמצא מחיר עבור ${sym}`);
+          }
+        } catch (err) {
+          showToast('שגיאה במשיכת המחיר');
+        }
       });
 
       // History Delegation (Load / Delete)
@@ -1378,7 +1561,10 @@
           '  const headers = rows[0];',
           '  const data = rows.slice(1).map(r => {',
           '    const obj = {};',
-          '    headers.forEach((h, i) => obj[h] = (["shares","buyPrice","sellPrice","totalBuy","totalFees","taxAmount","netProfit","netRoi"].includes(h)) ? Number(r[i]) : String(r[i]));',
+          '    headers.forEach((h, i) => {',
+          '      if (h === "netRoi") { const v = Number(r[i]) || 0; obj[h] = Math.abs(v) <= 1 ? v * 100 : v; }',
+          '      else obj[h] = (["shares","buyPrice","sellPrice","totalBuy","totalFees","taxAmount","netProfit"].includes(h)) ? Number(r[i]) : String(r[i]);',
+          '    });',
           '    return obj;',
           '  });',
           '  return ContentService.createTextOutput(JSON.stringify(data)).setMimeType(ContentService.MimeType.JSON);',
@@ -1388,13 +1574,21 @@
           '  const body = JSON.parse(e.postData.contents || "{}");',
           '  const rows = sh.getDataRange().getValues();',
           '  const existingIds = new Set(rows.slice(1).map(r => String(r[0])));',
+          '  function appendFormattedRow(t) {',
+          '    const cur = t.currency || "$";',
+          '    const moneyFmt = cur + "#,##0.00";',
+          '    const roiVal = (Number(t.netRoi) || 0) / 100;',
+          '    sh.appendRow([t.id, t.date, t.symbol, cur, t.shares, t.buyPrice, t.sellPrice, t.totalBuy, t.totalFees, t.taxAmount, t.netProfit, roiVal]);',
+          '    const lastRow = sh.getLastRow();',
+          '    sh.getRange(lastRow, 6, 1, 6).setNumberFormat(moneyFmt);',
+          '    sh.getRange(lastRow, 12).setNumberFormat("0.00%");',
+          '  }',
           '  if (body.action === "upsert" && body.data && !existingIds.has(String(body.data.id))) {',
-          '    const t = body.data;',
-          '    sh.appendRow([t.id, t.date, t.symbol, t.currency, t.shares, t.buyPrice, t.sellPrice, t.totalBuy, t.totalFees, t.taxAmount, t.netProfit, t.netRoi]);',
+          '    appendFormattedRow(body.data);',
           '  } else if (body.action === "syncAll" && Array.isArray(body.data)) {',
           '    body.data.forEach(t => {',
           '      if (!existingIds.has(String(t.id))) {',
-          '        sh.appendRow([t.id, t.date, t.symbol, t.currency, t.shares, t.buyPrice, t.sellPrice, t.totalBuy, t.totalFees, t.taxAmount, t.netProfit, t.netRoi]);',
+          '        appendFormattedRow(t);',
           '      }',
           '    });',
           '  } else if (body.action === "delete" && body.data) {',
