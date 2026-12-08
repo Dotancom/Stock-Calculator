@@ -1,0 +1,1443 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>מחשבון מניות — רווח, הפסד ומיצוע</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      --bg-app: #0f172a;
+      --bg-card: #1e293b;
+      --border-subtle: rgba(148, 163, 184, 0.16);
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: #0b1120;
+      color: #f8fafc;
+      -webkit-tap-highlight-color: transparent;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+    .tab-active {
+      color: #38bdf8;
+    }
+    .tab-active .tab-indicator {
+      opacity: 1;
+      transform: scaleX(1);
+    }
+    .tab-indicator {
+      opacity: 0;
+      transform: scaleX(0.4);
+      transition: all 0.2s ease;
+    }
+    .glass-card {
+      background: linear-gradient(145deg, rgba(30, 41, 59, 0.95), rgba(15, 23, 42, 0.98));
+      border: 1px solid var(--border-subtle);
+    }
+    .num-ltr {
+      direction: ltr;
+      unicode-bidi: isolate;
+      display: inline-block;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-start bg-[#0b1120] text-slate-100 pb-24">
+
+  <!-- Mobile App Shell -->
+  <div class="w-full max-w-md min-h-screen flex flex-col relative bg-[#0f172a] shadow-2xl sm:my-4 sm:min-h-[820px] sm:rounded-[32px] sm:border sm:border-slate-800 overflow-hidden">
+
+    <!-- Top Header -->
+    <header class="px-5 pt-5 pb-3 flex items-center justify-between border-b border-slate-800/80 bg-slate-900/90 backdrop-blur sticky top-0 z-20">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-400">
+          <i data-lucide="trending-up" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-base font-bold leading-tight text-white">מחשבון מניות</h1>
+          <p class="text-xs text-slate-400">קנייה, מכירה, רווח/הפסד ומיצוע</p>
+        </div>
+      </div>
+
+      <!-- Currency Selector -->
+      <div class="flex items-center bg-slate-800/90 p-1 rounded-xl border border-slate-700/70" role="group" aria-label="בחירת מטבע">
+        <button type="button" data-currency="$" class="currency-btn px-2.5 py-1 text-xs font-semibold rounded-lg transition bg-sky-500 text-slate-950">$</button>
+        <button type="button" data-currency="₪" class="currency-btn px-2.5 py-1 text-xs font-semibold rounded-lg transition text-slate-300 hover:text-white">₪</button>
+        <button type="button" data-currency="€" class="currency-btn px-2.5 py-1 text-xs font-semibold rounded-lg transition text-slate-300 hover:text-white">€</button>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Content -->
+    <main class="flex-1 overflow-y-auto px-4 py-4 space-y-4 pb-24">
+
+      <!-- TAB 1: CALCULATOR -->
+      <section id="view-calc" class="space-y-4">
+
+        <!-- Live Result Hero Card -->
+        <div id="result-hero" class="glass-card rounded-2xl p-4 shadow-lg transition-colors duration-200">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-medium text-slate-400">רווח / הפסד נטו</span>
+            <span id="badge-roi" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 num-ltr">+15.00%</span>
+          </div>
+
+          <div class="flex items-baseline justify-between gap-2 my-1">
+            <div id="net-profit-display" class="text-3xl font-extrabold tracking-tight text-emerald-400 num-ltr">+$225.00</div>
+            <div class="text-left">
+              <div class="text-[11px] text-slate-400">תשואה גולמית</div>
+              <div id="gross-roi-display" class="text-xs font-semibold text-slate-200 num-ltr">+15.00%</div>
+            </div>
+          </div>
+
+          <!-- Key Breakdown Grid -->
+          <div class="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-slate-700/60 text-center">
+            <div class="bg-slate-900/60 rounded-xl p-2">
+              <div class="text-[11px] text-slate-400">עלות קנייה</div>
+              <div id="total-buy-display" class="text-xs font-bold text-slate-100 mt-0.5 num-ltr">$1,500.00</div>
+            </div>
+            <div class="bg-slate-900/60 rounded-xl p-2">
+              <div class="text-[11px] text-slate-400">תמורת מכירה</div>
+              <div id="total-sell-display" class="text-xs font-bold text-slate-100 mt-0.5 num-ltr">$1,725.00</div>
+            </div>
+            <div class="bg-slate-900/60 rounded-xl p-2">
+              <div class="text-[11px] text-slate-400">נקודת איזון</div>
+              <div id="breakeven-display" class="text-xs font-bold text-sky-400 mt-0.5 num-ltr">$150.00</div>
+            </div>
+          </div>
+
+          <!-- Break-Even Rise Needed Box -->
+          <div id="breakeven-need-box" class="mt-2.5 bg-slate-900/75 border border-slate-700/60 rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs">
+            <div>
+              <div class="text-[11px] text-slate-400">עלייה נדרשת ל-Break-Even</div>
+              <div id="be-from-buy-hint" class="text-[11px] text-slate-400 mt-0.5">ממחיר הקנייה (עמלות): <span id="be-from-buy-val" class="text-slate-200 font-semibold num-ltr">+$0.00 (+0.00%)</span></div>
+            </div>
+            <div class="text-left">
+              <div id="be-need-amount" class="text-xs font-bold text-sky-400 num-ltr">מעל האיזון ✓</div>
+              <div id="be-need-pct" class="text-[11px] text-slate-400 num-ltr">מהמחיר הנוכחי</div>
+            </div>
+          </div>
+
+          <div id="tax-fee-summary" class="mt-2 flex items-center justify-between text-[11px] text-slate-400 px-1">
+            <span>עמלות: <strong id="total-fees-display" class="text-slate-200 num-ltr">$0.00</strong></span>
+            <span>מס משוער: <strong id="tax-amount-display" class="text-slate-200 num-ltr">$0.00</strong></span>
+          </div>
+        </div>
+
+        <!-- Inputs Card -->
+        <div class="glass-card rounded-2xl p-4 space-y-3.5">
+          <!-- Symbol, Date & Input Mode -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="input-symbol" class="block text-xs text-slate-400 mb-1">שם הסימבול</label>
+              <input id="input-symbol" type="text" maxlength="12" value="AAPL" placeholder="למשל AAPL, NVDA" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2 text-sm font-semibold text-white placeholder-slate-500 focus:outline-none focus:border-sky-400 uppercase num-ltr text-right" />
+            </div>
+            <div>
+              <label for="input-date" class="block text-xs text-slate-400 mb-1">תאריך</label>
+              <input id="input-date" type="date" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-2.5 py-2 text-sm text-white focus:outline-none focus:border-sky-400 num-ltr" />
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 bg-slate-900/60 border border-slate-800 rounded-xl px-3 py-1.5">
+            <span class="text-xs text-slate-400">הזנת כמות לפי:</span>
+            <div class="grid grid-cols-2 w-36 bg-slate-900 border border-slate-700 rounded-lg p-0.5">
+              <button type="button" id="mode-shares-btn" class="py-1 text-xs font-semibold rounded-md bg-sky-500 text-slate-950 transition">מניות</button>
+              <button type="button" id="mode-amount-btn" class="py-1 text-xs font-semibold rounded-md text-slate-300 transition">סכום</button>
+            </div>
+          </div>
+
+          <!-- Buy Price & Quantity / Amount -->
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="input-buy-price" class="block text-xs text-slate-400 mb-1">מחיר קנייה למניה</label>
+              <div class="relative">
+                <span class="currency-prefix absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">$</span>
+                <input id="input-buy-price" type="number" step="any" min="0" value="150" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl pr-3 pl-7 py-2.5 text-sm font-semibold text-white focus:outline-none focus:border-sky-400 num-ltr text-right" />
+              </div>
+            </div>
+
+            <div id="qty-wrapper">
+              <label for="input-qty" class="block text-xs text-slate-400 mb-1">כמות מניות</label>
+              <input id="input-qty" type="number" step="any" min="0" value="10" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-semibold text-white focus:outline-none focus:border-sky-400 num-ltr text-right" />
+            </div>
+
+            <div id="amount-wrapper" class="hidden">
+              <label for="input-invest-amount" class="block text-xs text-slate-400 mb-1">סכום השקעה</label>
+              <div class="relative">
+                <span class="currency-prefix absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">$</span>
+                <input id="input-invest-amount" type="number" step="any" min="0" value="1500" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl pr-3 pl-7 py-2.5 text-sm font-semibold text-white focus:outline-none focus:border-sky-400 num-ltr text-right" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Sell Price + Auto/Manual Fetch + Quick Percentage Chips -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5 gap-2">
+              <label for="input-sell-price" class="text-xs text-slate-400">מחיר מכירה / נוכחי</label>
+              <div class="flex items-center gap-1.5">
+                <span id="computed-shares-hint" class="text-[11px] text-sky-400 hidden num-ltr">10.00 מניות</span>
+                <div class="inline-flex bg-slate-900 border border-slate-700 rounded-lg p-0.5">
+                  <button type="button" id="price-manual-btn" class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-sky-500 text-slate-950 transition">ידני</button>
+                  <button type="button" id="price-auto-btn" class="px-2 py-0.5 text-[11px] font-semibold rounded-md text-slate-300 transition">אוטומטי</button>
+                </div>
+                <button type="button" id="fetch-price-btn" class="px-2 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 text-sky-300 text-[11px] font-semibold flex items-center gap-1 transition" title="משוך מחיר חי לפי סימבול">
+                  <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+                  משוך מחיר
+                </button>
+              </div>
+            </div>
+            <div class="relative">
+              <span class="currency-prefix absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">$</span>
+              <input id="input-sell-price" type="number" step="any" min="0" value="172.5" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl pr-3 pl-7 py-2.5 text-sm font-semibold text-white focus:outline-none focus:border-sky-400 num-ltr text-right" />
+            </div>
+            <div id="price-fetch-status" class="hidden mt-1.5 text-[11px] rounded-lg px-2.5 py-1.5 bg-slate-900/90 border border-slate-700/80 text-slate-300 flex items-center justify-between gap-2">
+              <span id="price-fetch-msg"></span>
+              <button type="button" id="toggle-api-key-btn" class="text-sky-400 font-semibold underline shrink-0">הגדר מפתח</button>
+            </div>
+            <div id="api-key-panel" class="hidden mt-2 p-2.5 rounded-xl bg-slate-900/95 border border-slate-700 space-y-2">
+              <div class="text-[11px] text-slate-300">
+                למשיכת מחיר מניה בזמן אמת יש להזין מפתח חינמי של <a href="https://finnhub.io/register" target="_blank" rel="noopener noreferrer" class="text-sky-400 underline font-semibold">Finnhub</a> (הרשמה חינמית, נשמר מקומית במכשיר):
+              </div>
+              <div class="flex items-center gap-1.5">
+                <input id="input-api-key" type="password" placeholder="הדבק מפתח Finnhub API" class="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 num-ltr focus:outline-none focus:border-sky-400" />
+                <button type="button" id="save-api-key-btn" class="px-3 py-1.5 rounded-lg bg-sky-500 text-slate-950 text-xs font-bold">שמור</button>
+              </div>
+            </div>
+
+            <!-- Quick % Target Buttons -->
+            <div class="grid grid-cols-6 gap-1.5 mt-2">
+              <button type="button" data-pct="-10" class="quick-pct-btn py-1.5 rounded-lg text-xs font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20 active:scale-95 transition num-ltr">-10%</button>
+              <button type="button" data-pct="-5" class="quick-pct-btn py-1.5 rounded-lg text-xs font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20 active:scale-95 transition num-ltr">-5%</button>
+              <button type="button" data-pct="5" class="quick-pct-btn py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 active:scale-95 transition num-ltr">+5%</button>
+              <button type="button" data-pct="10" class="quick-pct-btn py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 active:scale-95 transition num-ltr">+10%</button>
+              <button type="button" data-pct="20" class="quick-pct-btn py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 active:scale-95 transition num-ltr">+20%</button>
+              <button type="button" data-pct="50" class="quick-pct-btn py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 active:scale-95 transition num-ltr">+50%</button>
+            </div>
+          </div>
+
+          <!-- Collapsible Fees & Tax Section -->
+          <div class="pt-1 border-t border-slate-800">
+            <button type="button" id="toggle-advanced-btn" class="w-full flex items-center justify-between py-1.5 text-xs font-medium text-slate-300 hover:text-white">
+              <span class="flex items-center gap-1.5">
+                <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-sky-400"></i>
+                עמלות ברוקר ומס רווחי הון
+              </span>
+              <i id="advanced-chevron" data-lucide="chevron-down" class="w-4 h-4 text-slate-400 transition-transform"></i>
+            </button>
+
+            <div id="advanced-panel" class="hidden pt-2.5 space-y-3">
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label for="input-buy-fee" class="block text-[11px] text-slate-400 mb-1">עמלת קנייה</label>
+                  <input id="input-buy-fee" type="number" step="any" min="0" value="0" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-400 num-ltr text-right" />
+                </div>
+                <div>
+                  <label for="input-sell-fee" class="block text-[11px] text-slate-400 mb-1">עמלת מכירה</label>
+                  <input id="input-sell-fee" type="number" step="any" min="0" value="0" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-400 num-ltr text-right" />
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between bg-slate-900/70 rounded-xl px-3 py-2 border border-slate-800">
+                <div>
+                  <div class="text-xs font-medium text-slate-200">חישוב מס רווחי הון</div>
+                  <div class="text-[11px] text-slate-400">מנוכה רק בעסקת רווח</div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <div class="relative w-16">
+                    <input id="input-tax-rate" type="number" step="any" min="0" max="100" value="25" class="w-full bg-slate-800 border border-slate-700 rounded-lg pr-2 pl-5 py-1 text-xs text-white text-right num-ltr focus:outline-none focus:border-sky-400" />
+                    <span class="absolute left-1.5 top-1/2 -translate-y-1/2 text-[11px] text-slate-400">%</span>
+                  </div>
+                  <button type="button" id="toggle-tax-btn" aria-pressed="false" class="w-11 h-6 rounded-full bg-slate-700 relative transition-colors">
+                    <span id="toggle-tax-knob" class="block w-4 h-4 rounded-full bg-white absolute top-1 right-1 transition-transform"></span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="grid grid-cols-4 gap-2 pt-1">
+            <button type="button" id="save-trade-btn" class="col-span-3 py-3 rounded-xl bg-sky-500 hover:bg-sky-400 active:scale-[0.99] text-slate-950 font-bold text-sm flex items-center justify-center gap-2 transition shadow-md shadow-sky-500/20">
+              <i data-lucide="bookmark-plus" class="w-4 h-4"></i>
+              שמור להיסטוריה
+            </button>
+            <button type="button" id="reset-calc-btn" class="col-span-1 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs flex items-center justify-center transition" title="איפוס">
+              <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Scenario Chart Card -->
+        <div class="glass-card rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+              <i data-lucide="bar-chart-3" class="w-4 h-4 text-sky-400"></i>
+              תרחישי רווח/הפסד לפי שינוי במחיר
+            </h2>
+            <span class="text-[11px] text-slate-400">נטו לאחר עמלות</span>
+          </div>
+          <div class="relative h-52 w-full">
+            <canvas id="scenarioChart"></canvas>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- TAB 2: DCA / AVERAGE PRICE -->
+      <section id="view-dca" class="hidden space-y-4">
+        <div class="glass-card rounded-2xl p-4">
+          <div class="text-xs text-slate-400 mb-1">מחיר ממוצע חדש למניה</div>
+          <div class="flex items-baseline justify-between">
+            <div id="dca-avg-display" class="text-3xl font-extrabold text-sky-400 num-ltr">$135.00</div>
+            <span id="dca-diff-badge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300 num-ltr">-10.00% מהמקור</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-slate-700/60 text-center">
+            <div class="bg-slate-900/60 rounded-xl p-2.5">
+              <div class="text-[11px] text-slate-400">סה"כ מניות</div>
+              <div id="dca-total-shares" class="text-sm font-bold text-white mt-0.5 num-ltr">20</div>
+            </div>
+            <div class="bg-slate-900/60 rounded-xl p-2.5">
+              <div class="text-[11px] text-slate-400">סה"כ השקעה</div>
+              <div id="dca-total-cost" class="text-sm font-bold text-white mt-0.5 num-ltr">$2,700.00</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-4 space-y-4">
+          <div>
+            <h3 class="text-xs font-bold text-slate-300 mb-2 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-slate-400"></span>
+              פוזיציה קיימת
+            </h3>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label for="dca-cur-shares" class="block text-[11px] text-slate-400 mb-1">כמות מניות</label>
+                <input id="dca-cur-shares" type="number" step="any" min="0" value="10" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-semibold text-white num-ltr text-right focus:outline-none focus:border-sky-400" />
+              </div>
+              <div>
+                <label for="dca-cur-price" class="block text-[11px] text-slate-400 mb-1">מחיר קנייה ממוצע</label>
+                <input id="dca-cur-price" type="number" step="any" min="0" value="150" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-semibold text-white num-ltr text-right focus:outline-none focus:border-sky-400" />
+              </div>
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-slate-800">
+            <h3 class="text-xs font-bold text-sky-400 mb-2 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+              רכישה נוספת
+            </h3>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label for="dca-add-shares" class="block text-[11px] text-slate-400 mb-1">כמות נוספת</label>
+                <input id="dca-add-shares" type="number" step="any" min="0" value="10" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-semibold text-white num-ltr text-right focus:outline-none focus:border-sky-400" />
+              </div>
+              <div>
+                <label for="dca-add-price" class="block text-[11px] text-slate-400 mb-1">מחיר רכישה חדש</label>
+                <input id="dca-add-price" type="number" step="any" min="0" value="120" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-semibold text-white num-ltr text-right focus:outline-none focus:border-sky-400" />
+              </div>
+            </div>
+          </div>
+
+          <button type="button" id="apply-dca-btn" class="w-full py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm flex items-center justify-center gap-2 transition">
+            <i data-lucide="arrow-up-left" class="w-4 h-4"></i>
+            העבר למחשבון הראשי
+          </button>
+        </div>
+      </section>
+
+      <!-- TAB 3: HISTORY / PORTFOLIO -->
+      <section id="view-history" class="hidden space-y-4">
+        <div class="glass-card rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs text-slate-400">סה"כ רווח / הפסד שמור</span>
+            <button type="button" id="clear-history-btn" class="text-[11px] text-rose-400 hover:text-rose-300 hidden">נקה הכל</button>
+          </div>
+          <div id="hist-total-profit" class="text-2xl font-extrabold text-slate-100 num-ltr">$0.00</div>
+          <div class="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-slate-700/60 text-center">
+            <div>
+              <div class="text-[11px] text-slate-400">עסקאות</div>
+              <div id="hist-count" class="text-sm font-bold text-white num-ltr">0</div>
+            </div>
+            <div>
+              <div class="text-[11px] text-slate-400">תשואה כוללת</div>
+              <div id="hist-roi" class="text-sm font-bold text-slate-200 num-ltr">0.00%</div>
+            </div>
+            <div>
+              <div class="text-[11px] text-slate-400">אחוז הצלחה</div>
+              <div id="hist-winrate" class="text-sm font-bold text-slate-200 num-ltr">0%</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Local Backup & Export/Import -->
+        <div class="glass-card rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+              <i data-lucide="database" class="w-4 h-4 text-sky-400"></i>
+              גיבוי מקומי ושחזור
+            </span>
+            <span class="text-[11px] text-slate-400">נשמר במכשיר</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" id="export-csv-btn" class="py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center justify-center gap-1 transition">
+              <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-emerald-400"></i>
+              ייצוא CSV
+            </button>
+            <button type="button" id="export-json-btn" class="py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center justify-center gap-1 transition">
+              <i data-lucide="download" class="w-3.5 h-3.5 text-sky-400"></i>
+              גיבוי JSON
+            </button>
+            <button type="button" id="import-json-btn" class="py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center justify-center gap-1 transition">
+              <i data-lucide="upload" class="w-3.5 h-3.5 text-amber-400"></i>
+              שחזור JSON
+            </button>
+            <input id="import-json-file" type="file" accept=".json,application/json" class="hidden" />
+          </div>
+        </div>
+
+        <!-- Google Sheets Cloud Sync -->
+        <div class="glass-card rounded-2xl p-3.5 space-y-2.5">
+          <button type="button" id="toggle-sheets-btn" class="w-full flex items-center justify-between text-xs font-bold text-slate-200">
+            <span class="flex items-center gap-1.5">
+              <i data-lucide="cloud" class="w-4 h-4 text-emerald-400"></i>
+              סנכרון לענן — Google Sheets
+            </span>
+            <div class="flex items-center gap-2">
+              <span id="sheets-status-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400">לא מחובר</span>
+              <i id="sheets-chevron" data-lucide="chevron-down" class="w-4 h-4 text-slate-400 transition-transform"></i>
+            </div>
+          </button>
+
+          <div id="sheets-panel" class="hidden pt-2 border-t border-slate-800 space-y-2.5">
+            <div class="text-[11px] text-slate-400 leading-relaxed">
+              חבר גיליון Google Sheets אישי כדי שכל עסקה תישמר ותסונכרן אוטומטית בין הטלפון למחשב.
+            </div>
+            <div>
+              <label for="input-sheets-url" class="block text-[11px] text-slate-400 mb-1">כתובת Web App (Google Apps Script)</label>
+              <input id="input-sheets-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 num-ltr focus:outline-none focus:border-sky-400" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" id="save-sheets-url-btn" class="py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold transition">שמור חיבור</button>
+              <button type="button" id="sync-sheets-now-btn" class="py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-bold flex items-center justify-center gap-1 transition">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                סנכרן עכשיו
+              </button>
+            </div>
+            <div class="pt-1 border-t border-slate-800/80 flex items-center justify-between">
+              <span class="text-[11px] text-slate-400">צריך את הקוד לגיליון?</span>
+              <button type="button" id="copy-apps-script-btn" class="text-[11px] font-semibold text-sky-400 hover:text-sky-300 underline">העתק קוד Apps Script</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="history-list" class="space-y-2.5"></div>
+      </section>
+
+    </main>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="pointer-events-none fixed bottom-20 left-1/2 -translate-x-1/2 z-40 px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-600 text-xs font-semibold text-white shadow-xl opacity-0 transition-opacity duration-200">
+      הפעולה בוצעה
+    </div>
+
+    <!-- Bottom Mobile Navigation Bar -->
+    <nav class="absolute bottom-0 inset-x-0 bg-slate-900/95 backdrop-blur border-t border-slate-800 px-4 py-2 grid grid-cols-3 gap-1 z-30">
+      <button type="button" data-tab="calc" class="nav-tab tab-active flex flex-col items-center justify-center py-1.5 rounded-xl transition">
+        <i data-lucide="calculator" class="w-5 h-5 mb-0.5"></i>
+        <span class="text-[11px] font-semibold">מחשבון</span>
+        <span class="tab-indicator w-5 h-0.5 bg-sky-400 rounded-full mt-0.5"></span>
+      </button>
+      <button type="button" data-tab="dca" class="nav-tab text-slate-400 flex flex-col items-center justify-center py-1.5 rounded-xl transition">
+        <i data-lucide="layers" class="w-5 h-5 mb-0.5"></i>
+        <span class="text-[11px] font-semibold">מיצוע מחיר</span>
+        <span class="tab-indicator w-5 h-0.5 bg-sky-400 rounded-full mt-0.5"></span>
+      </button>
+      <button type="button" data-tab="history" class="nav-tab text-slate-400 flex flex-col items-center justify-center py-1.5 rounded-xl transition">
+        <i data-lucide="history" class="w-5 h-5 mb-0.5"></i>
+        <span class="text-[11px] font-semibold">היסטוריה</span>
+        <span class="tab-indicator w-5 h-0.5 bg-sky-400 rounded-full mt-0.5"></span>
+      </button>
+    </nav>
+
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'stock_calc_trades_v1';
+      const API_KEY_STORAGE = 'stock_calc_finnhub_key_v1';
+      const SHEETS_URL_STORAGE = 'stock_calc_sheets_url_v1';
+      const PREFS_STORAGE = 'stock_calc_prefs_v1';
+
+      const state = {
+        currency: '$',
+        inputMode: 'shares', // 'shares' | 'amount'
+        priceMode: 'manual', // 'manual' | 'auto'
+        taxEnabled: false,
+        advancedOpen: false,
+        sheetsOpen: false,
+        activeTab: 'calc',
+        apiKey: '',
+        sheetsUrl: '',
+        trades: []
+      };
+
+      let savedPrefs = null;
+      try {
+        state.apiKey = localStorage.getItem(API_KEY_STORAGE) || '';
+        state.sheetsUrl = localStorage.getItem(SHEETS_URL_STORAGE) || '';
+        const rawPrefs = localStorage.getItem(PREFS_STORAGE);
+        if (rawPrefs) savedPrefs = JSON.parse(rawPrefs);
+      } catch (e) {
+        state.apiKey = '';
+        state.sheetsUrl = '';
+      }
+      if (savedPrefs && savedPrefs.priceMode) {
+        state.priceMode = savedPrefs.priceMode;
+      } else if (state.apiKey) {
+        state.priceMode = 'auto';
+      }
+
+      // Load saved trades safely
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) state.trades = parsed;
+        }
+      } catch (e) {
+        state.trades = [];
+      }
+
+      function saveTradesToStorage() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.trades));
+        } catch (e) {
+          // Ignore storage errors in restricted environments
+        }
+      }
+
+      // DOM Elements
+      const els = {
+        symbol: document.getElementById('input-symbol'),
+        date: document.getElementById('input-date'),
+        buyPrice: document.getElementById('input-buy-price'),
+        priceManualBtn: document.getElementById('price-manual-btn'),
+        priceAutoBtn: document.getElementById('price-auto-btn'),
+        fetchPriceBtn: document.getElementById('fetch-price-btn'),
+        priceFetchStatus: document.getElementById('price-fetch-status'),
+        priceFetchMsg: document.getElementById('price-fetch-msg'),
+        toggleApiKeyBtn: document.getElementById('toggle-api-key-btn'),
+        apiKeyPanel: document.getElementById('api-key-panel'),
+        inputApiKey: document.getElementById('input-api-key'),
+        saveApiKeyBtn: document.getElementById('save-api-key-btn'),
+        qty: document.getElementById('input-qty'),
+        investAmount: document.getElementById('input-invest-amount'),
+        sellPrice: document.getElementById('input-sell-price'),
+        buyFee: document.getElementById('input-buy-fee'),
+        sellFee: document.getElementById('input-sell-fee'),
+        taxRate: document.getElementById('input-tax-rate'),
+        qtyWrapper: document.getElementById('qty-wrapper'),
+        amountWrapper: document.getElementById('amount-wrapper'),
+        computedSharesHint: document.getElementById('computed-shares-hint'),
+        modeSharesBtn: document.getElementById('mode-shares-btn'),
+        modeAmountBtn: document.getElementById('mode-amount-btn'),
+        toggleAdvancedBtn: document.getElementById('toggle-advanced-btn'),
+        advancedPanel: document.getElementById('advanced-panel'),
+        advancedChevron: document.getElementById('advanced-chevron'),
+        toggleTaxBtn: document.getElementById('toggle-tax-btn'),
+        toggleTaxKnob: document.getElementById('toggle-tax-knob'),
+        saveTradeBtn: document.getElementById('save-trade-btn'),
+        resetCalcBtn: document.getElementById('reset-calc-btn'),
+        netProfitDisplay: document.getElementById('net-profit-display'),
+        badgeRoi: document.getElementById('badge-roi'),
+        grossRoiDisplay: document.getElementById('gross-roi-display'),
+        totalBuyDisplay: document.getElementById('total-buy-display'),
+        totalSellDisplay: document.getElementById('total-sell-display'),
+        breakevenDisplay: document.getElementById('breakeven-display'),
+        beFromBuyVal: document.getElementById('be-from-buy-val'),
+        beNeedAmount: document.getElementById('be-need-amount'),
+        beNeedPct: document.getElementById('be-need-pct'),
+        totalFeesDisplay: document.getElementById('total-fees-display'),
+        taxAmountDisplay: document.getElementById('tax-amount-display'),
+        // DCA
+        dcaCurShares: document.getElementById('dca-cur-shares'),
+        dcaCurPrice: document.getElementById('dca-cur-price'),
+        dcaAddShares: document.getElementById('dca-add-shares'),
+        dcaAddPrice: document.getElementById('dca-add-price'),
+        dcaAvgDisplay: document.getElementById('dca-avg-display'),
+        dcaDiffBadge: document.getElementById('dca-diff-badge'),
+        dcaTotalShares: document.getElementById('dca-total-shares'),
+        dcaTotalCost: document.getElementById('dca-total-cost'),
+        applyDcaBtn: document.getElementById('apply-dca-btn'),
+        // History
+        histTotalProfit: document.getElementById('hist-total-profit'),
+        histCount: document.getElementById('hist-count'),
+        histRoi: document.getElementById('hist-roi'),
+        histWinrate: document.getElementById('hist-winrate'),
+        historyList: document.getElementById('history-list'),
+        clearHistoryBtn: document.getElementById('clear-history-btn'),
+        exportCsvBtn: document.getElementById('export-csv-btn'),
+        exportJsonBtn: document.getElementById('export-json-btn'),
+        importJsonBtn: document.getElementById('import-json-btn'),
+        importJsonFile: document.getElementById('import-json-file'),
+        toggleSheetsBtn: document.getElementById('toggle-sheets-btn'),
+        sheetsPanel: document.getElementById('sheets-panel'),
+        sheetsChevron: document.getElementById('sheets-chevron'),
+        sheetsStatusBadge: document.getElementById('sheets-status-badge'),
+        inputSheetsUrl: document.getElementById('input-sheets-url'),
+        saveSheetsUrlBtn: document.getElementById('save-sheets-url-btn'),
+        syncSheetsNowBtn: document.getElementById('sync-sheets-now-btn'),
+        copyAppsScriptBtn: document.getElementById('copy-apps-script-btn'),
+        toast: document.getElementById('toast')
+      };
+
+      let toastTimer = null;
+      function showToast(msg) {
+        els.toast.textContent = msg;
+        els.toast.classList.remove('opacity-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          els.toast.classList.add('opacity-0');
+        }, 2200);
+      }
+
+      function num(val) {
+        const n = parseFloat(val);
+        return Number.isFinite(n) && n >= 0 ? n : 0;
+      }
+
+      function fmtMoney(val, showSign = false) {
+        const abs = Math.abs(val).toLocaleString('en-US', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        });
+        const sign = val < 0 ? '-' : (showSign && val > 0 ? '+' : '');
+        return `${sign}${state.currency}${abs}`;
+      }
+
+      function fmtPct(val) {
+        const sign = val > 0 ? '+' : '';
+        return `${sign}${val.toFixed(2)}%`;
+      }
+
+      // Chart.js setup
+      let chartInstance = null;
+      function updateChart(buyPrice, shares, buyFee, sellFee) {
+        const ctx = document.getElementById('scenarioChart');
+        if (!ctx || typeof Chart === 'undefined') return;
+
+        const pcts = [-20, -10, -5, 5, 10, 20, 30];
+        const labels = pcts.map(p => (p > 0 ? `+${p}%` : `${p}%`));
+        const values = pcts.map(p => {
+          if (buyPrice <= 0 || shares <= 0) return 0;
+          const simSell = buyPrice * (1 + p / 100);
+          const totalBuy = buyPrice * shares + buyFee;
+          const totalSell = simSell * shares - sellFee;
+          return Number((totalSell - totalBuy).toFixed(2));
+        });
+
+        const colors = values.map(v => v >= 0 ? 'rgba(16, 185, 129, 0.8)' : 'rgba(244, 63, 94, 0.8)');
+
+        if (chartInstance) {
+          chartInstance.data.labels = labels;
+          chartInstance.data.datasets[0].data = values;
+          chartInstance.data.datasets[0].backgroundColor = colors;
+          chartInstance.update();
+          return;
+        }
+
+        chartInstance = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [{
+              label: 'רווח/הפסד נטו',
+              data: values,
+              backgroundColor: colors,
+              borderRadius: 6,
+              borderSkipped: false
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                callbacks: {
+                  label: (context) => fmtMoney(context.parsed.y, true)
+                }
+              }
+            },
+            scales: {
+              x: {
+                grid: { display: false },
+                ticks: { color: '#94a3b8', font: { size: 11 } }
+              },
+              y: {
+                grid: { color: 'rgba(148, 163, 184, 0.1)' },
+                ticks: {
+                  color: '#94a3b8',
+                  font: { size: 10 },
+                  callback: (v) => `${state.currency}${v}`
+                }
+              }
+            }
+          }
+        });
+      }
+
+      function getCalcData() {
+        const buyPrice = num(els.buyPrice.value);
+        const sellPrice = num(els.sellPrice.value);
+        const buyFee = num(els.buyFee.value);
+        const sellFee = num(els.sellFee.value);
+        const taxRate = Math.min(100, num(els.taxRate.value));
+
+        let shares = 0;
+        if (state.inputMode === 'shares') {
+          shares = num(els.qty.value);
+        } else {
+          const investAmt = num(els.investAmount.value);
+          shares = buyPrice > 0 ? investAmt / buyPrice : 0;
+        }
+
+        const rawBuy = buyPrice * shares;
+        const rawSell = sellPrice * shares;
+        const totalBuy = rawBuy + buyFee;
+        const totalSell = rawSell - sellFee;
+        const totalFees = buyFee + sellFee;
+
+        const grossProfit = rawSell - rawBuy;
+        const profitBeforeTax = totalSell - totalBuy;
+        const taxAmount = (state.taxEnabled && profitBeforeTax > 0)
+          ? profitBeforeTax * (taxRate / 100)
+          : 0;
+        const netProfit = profitBeforeTax - taxAmount;
+
+        const grossRoi = rawBuy > 0 ? (grossProfit / rawBuy) * 100 : 0;
+        const netRoi = totalBuy > 0 ? (netProfit / totalBuy) * 100 : 0;
+        const breakeven = shares > 0 ? (totalBuy + sellFee) / shares : 0;
+
+        return {
+          symbol: (els.symbol.value || '').trim().toUpperCase(),
+          date: els.date.value || new Date().toISOString().slice(0, 10),
+          buyPrice,
+          sellPrice,
+          shares,
+          buyFee,
+          sellFee,
+          totalFees,
+          totalBuy,
+          totalSell,
+          taxAmount,
+          netProfit,
+          grossRoi,
+          netRoi,
+          breakeven
+        };
+      }
+
+      function renderCalc() {
+        const d = getCalcData();
+
+        if (state.inputMode === 'amount') {
+          els.computedSharesHint.classList.remove('hidden');
+          els.computedSharesHint.textContent = `${d.shares.toFixed(4).replace(/\.?0+$/, '') || '0'} מניות`;
+        } else {
+          els.computedSharesHint.classList.add('hidden');
+        }
+
+        els.netProfitDisplay.textContent = fmtMoney(d.netProfit, true);
+        els.badgeRoi.textContent = fmtPct(d.netRoi);
+        els.grossRoiDisplay.textContent = fmtPct(d.grossRoi);
+        els.totalBuyDisplay.textContent = fmtMoney(d.totalBuy);
+        els.totalSellDisplay.textContent = fmtMoney(Math.max(0, d.totalSell));
+        els.breakevenDisplay.textContent = fmtMoney(d.breakeven);
+
+        // Break-Even rise needed from buy price (to cover fees)
+        const riseFromBuy = Math.max(0, d.breakeven - d.buyPrice);
+        const riseFromBuyPct = d.buyPrice > 0 ? (riseFromBuy / d.buyPrice) * 100 : 0;
+        els.beFromBuyVal.textContent = `${fmtMoney(riseFromBuy, true)} (${fmtPct(riseFromBuyPct)})`;
+
+        // Break-Even rise needed from current/sell price
+        if (d.breakeven <= 0 || d.shares <= 0) {
+          els.beNeedAmount.textContent = fmtMoney(0);
+          els.beNeedAmount.className = 'text-xs font-bold text-slate-400 num-ltr';
+          els.beNeedPct.textContent = '0.00%';
+        } else if (d.sellPrice < d.breakeven) {
+          const diffPerShare = d.breakeven - d.sellPrice;
+          const diffTotal = diffPerShare * d.shares;
+          const diffPct = d.sellPrice > 0 ? (diffPerShare / d.sellPrice) * 100 : 0;
+          els.beNeedAmount.textContent = `${fmtMoney(diffPerShare, true)} למניה (${fmtMoney(diffTotal, true)})`;
+          els.beNeedAmount.className = 'text-xs font-bold text-amber-400 num-ltr';
+          els.beNeedPct.textContent = d.sellPrice > 0 ? `עלייה של ${fmtPct(diffPct)} מהמחיר הנוכחי` : 'מהמחיר הנוכחי';
+        } else {
+          els.beNeedAmount.textContent = 'מעל האיזון ✓';
+          els.beNeedAmount.className = 'text-xs font-bold text-emerald-400 num-ltr';
+          els.beNeedPct.textContent = 'העסקה ברווח / איזון';
+        }
+
+        els.totalFeesDisplay.textContent = fmtMoney(d.totalFees);
+        els.taxAmountDisplay.textContent = fmtMoney(d.taxAmount);
+
+        const isProfit = d.netProfit >= 0;
+        els.netProfitDisplay.className = `text-3xl font-extrabold tracking-tight num-ltr ${isProfit ? 'text-emerald-400' : 'text-rose-400'}`;
+        els.badgeRoi.className = `text-xs font-bold px-2.5 py-0.5 rounded-full num-ltr ${isProfit ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400'}`;
+
+        updateChart(d.buyPrice, d.shares, d.buyFee, d.sellFee);
+      }
+
+      function renderDCA() {
+        const curShares = num(els.dcaCurShares.value);
+        const curPrice = num(els.dcaCurPrice.value);
+        const addShares = num(els.dcaAddShares.value);
+        const addPrice = num(els.dcaAddPrice.value);
+
+        const totalShares = curShares + addShares;
+        const totalCost = curShares * curPrice + addShares * addPrice;
+        const avgPrice = totalShares > 0 ? totalCost / totalShares : 0;
+        const diffPct = curPrice > 0 ? ((avgPrice - curPrice) / curPrice) * 100 : 0;
+
+        els.dcaAvgDisplay.textContent = fmtMoney(avgPrice);
+        els.dcaTotalShares.textContent = totalShares.toLocaleString('en-US', { maximumFractionDigits: 4 });
+        els.dcaTotalCost.textContent = fmtMoney(totalCost);
+        els.dcaDiffBadge.textContent = `${fmtPct(diffPct)} מהמקור`;
+
+        return { totalShares, avgPrice };
+      }
+
+      function renderHistory() {
+        const list = els.historyList;
+        list.innerHTML = '';
+
+        if (state.trades.length === 0) {
+          els.clearHistoryBtn.classList.add('hidden');
+          els.histTotalProfit.textContent = fmtMoney(0);
+          els.histTotalProfit.className = 'text-2xl font-extrabold text-slate-100 num-ltr';
+          els.histCount.textContent = '0';
+          els.histRoi.textContent = '0.00%';
+          els.histWinrate.textContent = '0%';
+
+          list.innerHTML = `
+            <div class="glass-card rounded-2xl p-6 text-center space-y-2">
+              <div class="w-11 h-11 rounded-full bg-slate-800 mx-auto flex items-center justify-center text-slate-400">
+                <i data-lucide="inbox" class="w-5 h-5"></i>
+              </div>
+              <div class="text-sm font-semibold text-slate-200">אין עסקאות שמורות עדיין</div>
+              <p class="text-xs text-slate-400">חשב עסקה בלשונית המחשבון ולחץ על "שמור להיסטוריה" כדי לעקוב אחרי הביצועים שלך.</p>
+            </div>
+          `;
+          if (typeof lucide !== 'undefined') lucide.createIcons();
+          return;
+        }
+
+        els.clearHistoryBtn.classList.remove('hidden');
+
+        let sumBuy = 0;
+        let sumNet = 0;
+        let wins = 0;
+
+        state.trades.forEach((t) => {
+          sumBuy += t.totalBuy;
+          sumNet += t.netProfit;
+          if (t.netProfit >= 0) wins += 1;
+
+          const isWin = t.netProfit >= 0;
+          const card = document.createElement('div');
+          card.className = 'glass-card rounded-2xl p-3.5 flex items-center justify-between gap-3';
+          card.innerHTML = `
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-bold text-white truncate">${t.symbol || 'מניה'}</span>
+                <span class="text-[11px] text-slate-400 num-ltr">${t.shares.toFixed(2).replace(/\.?0+$/, '')} יח'</span>
+                ${t.date ? `<span class="text-[11px] text-slate-500 num-ltr">${t.date}</span>` : ''}
+              </div>
+              <div class="text-xs text-slate-400 mt-0.5 num-ltr">
+                ${t.currency}${t.buyPrice.toFixed(2)} → ${t.currency}${t.sellPrice.toFixed(2)}
+              </div>
+            </div>
+            <div class="text-left">
+              <div class="text-sm font-bold num-ltr ${isWin ? 'text-emerald-400' : 'text-rose-400'}">
+                ${isWin ? '+' : '-'}${t.currency}${Math.abs(t.netProfit).toFixed(2)}
+              </div>
+              <div class="text-[11px] font-semibold num-ltr ${isWin ? 'text-emerald-400/80' : 'text-rose-400/80'}">
+                ${fmtPct(t.netRoi)}
+              </div>
+            </div>
+            <div class="flex items-center gap-1">
+              <button type="button" data-load-id="${t.id}" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-400 transition" title="טען למחשבון">
+                <i data-lucide="upload" class="w-4 h-4"></i>
+              </button>
+              <button type="button" data-del-id="${t.id}" class="p-2 rounded-lg bg-slate-800 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 transition" title="מחק">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+          `;
+          list.appendChild(card);
+        });
+
+        const totalRoi = sumBuy > 0 ? (sumNet / sumBuy) * 100 : 0;
+        const winrate = (wins / state.trades.length) * 100;
+
+        els.histTotalProfit.textContent = fmtMoney(sumNet, true);
+        els.histTotalProfit.className = `text-2xl font-extrabold num-ltr ${sumNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+        els.histCount.textContent = String(state.trades.length);
+        els.histRoi.textContent = fmtPct(totalRoi);
+        els.histWinrate.textContent = `${winrate.toFixed(0)}%`;
+
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+      }
+
+      // Event Listeners: Currency
+      document.querySelectorAll('.currency-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.currency = btn.getAttribute('data-currency');
+          document.querySelectorAll('.currency-btn').forEach(b => {
+            b.classList.remove('bg-sky-500', 'text-slate-950');
+            b.classList.add('text-slate-300');
+          });
+          btn.classList.add('bg-sky-500', 'text-slate-950');
+          btn.classList.remove('text-slate-300');
+          document.querySelectorAll('.currency-prefix').forEach(p => {
+            p.textContent = state.currency;
+          });
+          renderCalc();
+          renderDCA();
+          renderHistory();
+        });
+      });
+
+      // Input Mode Toggle
+      function setInputMode(mode) {
+        state.inputMode = mode;
+        if (mode === 'shares') {
+          els.qtyWrapper.classList.remove('hidden');
+          els.amountWrapper.classList.add('hidden');
+          els.modeSharesBtn.className = 'py-1.5 text-xs font-semibold rounded-lg bg-sky-500 text-slate-950 transition';
+          els.modeAmountBtn.className = 'py-1.5 text-xs font-semibold rounded-lg text-slate-300 transition';
+        } else {
+          els.qtyWrapper.classList.add('hidden');
+          els.amountWrapper.classList.remove('hidden');
+          els.modeAmountBtn.className = 'py-1.5 text-xs font-semibold rounded-lg bg-sky-500 text-slate-950 transition';
+          els.modeSharesBtn.className = 'py-1.5 text-xs font-semibold rounded-lg text-slate-300 transition';
+        }
+        renderCalc();
+      }
+
+      els.modeSharesBtn.addEventListener('click', () => setInputMode('shares'));
+      els.modeAmountBtn.addEventListener('click', () => setInputMode('amount'));
+
+      function savePrefs() {
+        try {
+          localStorage.setItem(PREFS_STORAGE, JSON.stringify({
+            symbol: els.symbol.value,
+            buyPrice: els.buyPrice.value,
+            qty: els.qty.value,
+            investAmount: els.investAmount.value,
+            sellPrice: els.sellPrice.value,
+            priceMode: state.priceMode
+          }));
+        } catch (e) {}
+      }
+
+      // Live Calc Inputs
+      [els.symbol, els.buyPrice, els.qty, els.investAmount, els.sellPrice, els.buyFee, els.sellFee, els.taxRate]
+        .forEach(input => input.addEventListener('input', () => {
+          renderCalc();
+          savePrefs();
+        }));
+
+      let symbolFetchTimer = null;
+      els.symbol.addEventListener('input', () => {
+        if (state.priceMode === 'auto' && state.apiKey) {
+          clearTimeout(symbolFetchTimer);
+          symbolFetchTimer = setTimeout(() => {
+            fetchLivePrice();
+          }, 700);
+        }
+      });
+
+      // Quick % Buttons
+      document.querySelectorAll('.quick-pct-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const pct = parseFloat(btn.getAttribute('data-pct'));
+          const buy = num(els.buyPrice.value);
+          if (buy <= 0) {
+            showToast('הזן מחיר קנייה תחילה');
+            return;
+          }
+          const newSell = buy * (1 + pct / 100);
+          els.sellPrice.value = Number(newSell.toFixed(2));
+          renderCalc();
+        });
+      });
+
+      // Advanced Panel Toggle
+      els.toggleAdvancedBtn.addEventListener('click', () => {
+        state.advancedOpen = !state.advancedOpen;
+        els.advancedPanel.classList.toggle('hidden', !state.advancedOpen);
+        els.advancedChevron.style.transform = state.advancedOpen ? 'rotate(180deg)' : 'rotate(0deg)';
+      });
+
+      // Tax Toggle
+      els.toggleTaxBtn.addEventListener('click', () => {
+        state.taxEnabled = !state.taxEnabled;
+        els.toggleTaxBtn.setAttribute('aria-pressed', String(state.taxEnabled));
+        els.toggleTaxBtn.className = `w-11 h-6 rounded-full relative transition-colors ${state.taxEnabled ? 'bg-sky-500' : 'bg-slate-700'}`;
+        els.toggleTaxKnob.style.transform = state.taxEnabled ? 'translateX(-20px)' : 'translateX(0)';
+        renderCalc();
+      });
+
+      // Save Trade
+      els.saveTradeBtn.addEventListener('click', () => {
+        const d = getCalcData();
+        if (d.buyPrice <= 0 || d.shares <= 0) {
+          showToast('יש להזין מחיר קנייה וכמות תקינים');
+          return;
+        }
+        const newTrade = {
+          id: String(Date.now()),
+          currency: state.currency,
+          ...d
+        };
+        state.trades.unshift(newTrade);
+        saveTradesToStorage();
+        renderHistory();
+        showToast('העסקה נשמרה להיסטוריה');
+        syncTradeToSheets('upsert', newTrade);
+      });
+
+      // Reset Calc
+      els.resetCalcBtn.addEventListener('click', () => {
+        els.symbol.value = '';
+        els.buyPrice.value = '100';
+        els.qty.value = '10';
+        els.investAmount.value = '1000';
+        els.sellPrice.value = '100';
+        els.buyFee.value = '0';
+        els.sellFee.value = '0';
+        renderCalc();
+        showToast('המחשבון אופס');
+      });
+
+      // DCA Inputs
+      [els.dcaCurShares, els.dcaCurPrice, els.dcaAddShares, els.dcaAddPrice]
+        .forEach(input => input.addEventListener('input', renderDCA));
+
+      els.applyDcaBtn.addEventListener('click', () => {
+        const { totalShares, avgPrice } = renderDCA();
+        if (totalShares <= 0 || avgPrice <= 0) {
+          showToast('הזן נתוני מיצוע תקינים');
+          return;
+        }
+        setInputMode('shares');
+        els.buyPrice.value = Number(avgPrice.toFixed(2));
+        els.qty.value = Number(totalShares.toFixed(4));
+        els.sellPrice.value = Number(avgPrice.toFixed(2));
+        switchTab('calc');
+        renderCalc();
+        showToast('נתוני המיצוע הועברו למחשבון');
+      });
+
+      // History Delegation (Load / Delete)
+      els.historyList.addEventListener('click', (e) => {
+        const loadBtn = e.target.closest('[data-load-id]');
+        if (loadBtn) {
+          const id = loadBtn.getAttribute('data-load-id');
+          const trade = state.trades.find(t => t.id === id);
+          if (trade) {
+            setInputMode('shares');
+            els.symbol.value = trade.symbol || '';
+            if (trade.date) els.date.value = trade.date;
+            els.buyPrice.value = trade.buyPrice;
+            els.qty.value = trade.shares;
+            els.sellPrice.value = trade.sellPrice;
+            els.buyFee.value = trade.buyFee;
+            els.sellFee.value = trade.sellFee;
+            switchTab('calc');
+            renderCalc();
+            showToast('העסקה נטענה למחשבון');
+          }
+          return;
+        }
+
+        const delBtn = e.target.closest('[data-del-id]');
+        if (delBtn) {
+          const id = delBtn.getAttribute('data-del-id');
+          state.trades = state.trades.filter(t => t.id !== id);
+          saveTradesToStorage();
+          renderHistory();
+          showToast('העסקה הוסרה');
+          syncTradeToSheets('delete', { id });
+        }
+      });
+
+      els.clearHistoryBtn.addEventListener('click', () => {
+        state.trades = [];
+        saveTradesToStorage();
+        renderHistory();
+        showToast('ההיסטוריה נוקתה');
+      });
+
+      // Bottom Tab Navigation
+      function switchTab(tab) {
+        state.activeTab = tab;
+        document.getElementById('view-calc').classList.toggle('hidden', tab !== 'calc');
+        document.getElementById('view-dca').classList.toggle('hidden', tab !== 'dca');
+        document.getElementById('view-history').classList.toggle('hidden', tab !== 'history');
+
+        document.querySelectorAll('.nav-tab').forEach(btn => {
+          const active = btn.getAttribute('data-tab') === tab;
+          btn.classList.toggle('tab-active', active);
+          btn.classList.toggle('text-slate-400', !active);
+        });
+      }
+
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab')));
+      });
+
+      // Price Mode & Auto-Fetch Logic
+      function setPriceMode(mode, skipFetch = false) {
+        state.priceMode = mode;
+        if (mode === 'manual') {
+          els.priceManualBtn.className = 'px-2 py-0.5 text-[11px] font-semibold rounded-md bg-sky-500 text-slate-950 transition';
+          els.priceAutoBtn.className = 'px-2 py-0.5 text-[11px] font-semibold rounded-md text-slate-300 transition';
+        } else {
+          els.priceAutoBtn.className = 'px-2 py-0.5 text-[11px] font-semibold rounded-md bg-sky-500 text-slate-950 transition';
+          els.priceManualBtn.className = 'px-2 py-0.5 text-[11px] font-semibold rounded-md text-slate-300 transition';
+          if (!skipFetch) fetchLivePrice();
+        }
+        savePrefs();
+      }
+
+      async function fetchLivePrice() {
+        const sym = (els.symbol.value || '').trim().toUpperCase();
+        if (!sym) {
+          showToast('הזן שם סימבול כדי למשוך מחיר');
+          return;
+        }
+        if (!state.apiKey) {
+          els.priceFetchStatus.classList.remove('hidden');
+          els.priceFetchMsg.textContent = 'למשיכה אוטומטית נדרש מפתח Finnhub חינמי (או הזן ידנית).';
+          els.toggleApiKeyBtn.classList.remove('hidden');
+          return;
+        }
+
+        els.priceFetchStatus.classList.remove('hidden');
+        els.toggleApiKeyBtn.classList.add('hidden');
+        els.priceFetchMsg.textContent = `מושך מחיר עדכני עבור ${sym}...`;
+
+        try {
+          const url = `https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(sym)}&token=${encodeURIComponent(state.apiKey)}`;
+          const res = await fetch(url);
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const data = await res.json();
+          if (data && typeof data.c === 'number' && data.c > 0) {
+            els.sellPrice.value = Number(data.c.toFixed(2));
+            els.priceFetchMsg.textContent = `מחיר ${sym} עודכן אוטומטית: ${state.currency}${data.c.toFixed(2)}`;
+            els.toggleApiKeyBtn.classList.remove('hidden');
+            els.toggleApiKeyBtn.textContent = 'שנה מפתח';
+            renderCalc();
+            showToast(`עודכן מחיר ${sym}`);
+          } else {
+            els.priceFetchMsg.textContent = `לא נמצא מחיר עבור "${sym}". אפשר להזין ידנית.`;
+            els.toggleApiKeyBtn.classList.remove('hidden');
+          }
+        } catch (err) {
+          els.priceFetchMsg.textContent = 'שגיאה במשיכת המחיר — בדוק את המפתח או הזן ידנית.';
+          els.toggleApiKeyBtn.classList.remove('hidden');
+        }
+      }
+
+      els.priceManualBtn.addEventListener('click', () => setPriceMode('manual'));
+      els.priceAutoBtn.addEventListener('click', () => setPriceMode('auto'));
+      els.fetchPriceBtn.addEventListener('click', fetchLivePrice);
+
+      els.toggleApiKeyBtn.addEventListener('click', () => {
+        els.apiKeyPanel.classList.toggle('hidden');
+        if (state.apiKey) els.inputApiKey.value = state.apiKey;
+      });
+
+      els.saveApiKeyBtn.addEventListener('click', () => {
+        const key = (els.inputApiKey.value || '').trim();
+        state.apiKey = key;
+        try {
+          localStorage.setItem(API_KEY_STORAGE, key);
+        } catch (e) {}
+        els.apiKeyPanel.classList.add('hidden');
+        if (key) {
+          showToast('מפתח ה-API נשמר');
+          setPriceMode('auto');
+        } else {
+          showToast('מפתח ה-API הוסר');
+        }
+      });
+
+      // Export CSV / JSON & Import JSON
+      function downloadBlob(content, filename, mime) {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      els.exportCsvBtn.addEventListener('click', () => {
+        if (state.trades.length === 0) {
+          showToast('אין עסקאות לייצוא');
+          return;
+        }
+        const headers = ['ID', 'תאריך', 'סימבול', 'מטבע', 'כמות', 'מחיר קנייה', 'מחיר מכירה', 'עמלות', 'מס', 'רווח/הפסד נטו', 'תשואה %'];
+        const rows = state.trades.map(t => [
+          t.id,
+          t.date || '',
+          t.symbol || '',
+          t.currency || '$',
+          t.shares,
+          t.buyPrice,
+          t.sellPrice,
+          t.totalFees || 0,
+          t.taxAmount || 0,
+          (t.netProfit || 0).toFixed(2),
+          (t.netRoi || 0).toFixed(2)
+        ]);
+        const csv = '\uFEFF' + [headers, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+        const today = new Date().toISOString().slice(0, 10);
+        downloadBlob(csv, `stock_trades_${today}.csv`, 'text/csv;charset=utf-8;');
+        showToast('קובץ CSV ירד למכשיר');
+      });
+
+      els.exportJsonBtn.addEventListener('click', () => {
+        if (state.trades.length === 0) {
+          showToast('אין עסקאות לגיבוי');
+          return;
+        }
+        const today = new Date().toISOString().slice(0, 10);
+        downloadBlob(JSON.stringify(state.trades, null, 2), `stock_trades_backup_${today}.json`, 'application/json');
+        showToast('קובץ הגיבוי ירד למכשיר');
+      });
+
+      els.importJsonBtn.addEventListener('click', () => {
+        els.importJsonFile.value = '';
+        els.importJsonFile.click();
+      });
+
+      els.importJsonFile.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            if (!Array.isArray(parsed)) throw new Error('Invalid format');
+            const existingIds = new Set(state.trades.map(t => String(t.id)));
+            let added = 0;
+            parsed.forEach(item => {
+              if (item && item.id && !existingIds.has(String(item.id))) {
+                state.trades.push(item);
+                added += 1;
+              }
+            });
+            saveTradesToStorage();
+            renderHistory();
+            showToast(`יובאו ${added} עסקאות חדשות`);
+          } catch (err) {
+            showToast('קובץ הגיבוי אינו תקין');
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      // Google Sheets Cloud Sync
+      function updateSheetsBadge(text, ok) {
+        if (text) {
+          els.sheetsStatusBadge.textContent = text;
+          els.sheetsStatusBadge.className = `text-[10px] px-2 py-0.5 rounded-full ${ok ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400'}`;
+          return;
+        }
+        if (state.sheetsUrl) {
+          els.sheetsStatusBadge.textContent = 'מחובר';
+          els.sheetsStatusBadge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400';
+        } else {
+          els.sheetsStatusBadge.textContent = 'לא מחובר';
+          els.sheetsStatusBadge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400';
+        }
+      }
+
+      async function syncTradeToSheets(action, payload) {
+        if (!state.sheetsUrl) return;
+        try {
+          await fetch(state.sheetsUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action, data: payload })
+          });
+          updateSheetsBadge('מסונכרן ✓', true);
+        } catch (err) {
+          updateSheetsBadge('שגיאת סנכרון', false);
+        }
+      }
+
+      async function fullSyncWithSheets() {
+        if (!state.sheetsUrl) {
+          showToast('הזן כתובת Google Apps Script תחילה');
+          return;
+        }
+        updateSheetsBadge('מסנכרן...', true);
+        try {
+          await fetch(state.sheetsUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'syncAll', data: state.trades })
+          });
+          const res = await fetch(`${state.sheetsUrl}?action=list`);
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const remote = await res.json();
+          if (Array.isArray(remote)) {
+            const byId = new Map();
+            state.trades.forEach(t => byId.set(String(t.id), t));
+            remote.forEach(t => {
+              if (t && t.id && !byId.has(String(t.id))) byId.set(String(t.id), t);
+            });
+            state.trades = Array.from(byId.values()).sort((a, b) => Number(b.id) - Number(a.id));
+            saveTradesToStorage();
+            renderHistory();
+          }
+          updateSheetsBadge('מסונכרן ✓', true);
+          showToast('הסנכרון עם Google Sheets הושלם');
+        } catch (err) {
+          updateSheetsBadge('שגיאת סנכרון', false);
+          showToast('שגיאה בחיבור ל-Google Sheets');
+        }
+      }
+
+      els.toggleSheetsBtn.addEventListener('click', () => {
+        state.sheetsOpen = !state.sheetsOpen;
+        els.sheetsPanel.classList.toggle('hidden', !state.sheetsOpen);
+        els.sheetsChevron.style.transform = state.sheetsOpen ? 'rotate(180deg)' : 'rotate(0deg)';
+        if (state.sheetsUrl) els.inputSheetsUrl.value = state.sheetsUrl;
+      });
+
+      els.saveSheetsUrlBtn.addEventListener('click', () => {
+        const url = (els.inputSheetsUrl.value || '').trim();
+        if (url && !url.startsWith('https://script.google.com/')) {
+          showToast('יש להזין כתובת Apps Script תקינה');
+          return;
+        }
+        state.sheetsUrl = url;
+        try {
+          localStorage.setItem(SHEETS_URL_STORAGE, url);
+        } catch (e) {}
+        updateSheetsBadge();
+        showToast(url ? 'חיבור ל-Google Sheets נשמר' : 'החיבור הוסר');
+      });
+
+      els.syncSheetsNowBtn.addEventListener('click', fullSyncWithSheets);
+
+      els.copyAppsScriptBtn.addEventListener('click', () => {
+        const code = [
+          'const SHEET_NAME = "Trades";',
+          'function getSheet() {',
+          '  const ss = SpreadsheetApp.getActiveSpreadsheet();',
+          '  let sh = ss.getSheetByName(SHEET_NAME);',
+          '  if (!sh) {',
+          '    sh = ss.insertSheet(SHEET_NAME);',
+          '    sh.appendRow(["id","date","symbol","currency","shares","buyPrice","sellPrice","totalBuy","totalFees","taxAmount","netProfit","netRoi"]);',
+          '  }',
+          '  return sh;',
+          '}',
+          'function doGet(e) {',
+          '  const sh = getSheet();',
+          '  const rows = sh.getDataRange().getValues();',
+          '  if (rows.length <= 1) return ContentService.createTextOutput("[]").setMimeType(ContentService.MimeType.JSON);',
+          '  const headers = rows[0];',
+          '  const data = rows.slice(1).map(r => {',
+          '    const obj = {};',
+          '    headers.forEach((h, i) => obj[h] = (["shares","buyPrice","sellPrice","totalBuy","totalFees","taxAmount","netProfit","netRoi"].includes(h)) ? Number(r[i]) : String(r[i]));',
+          '    return obj;',
+          '  });',
+          '  return ContentService.createTextOutput(JSON.stringify(data)).setMimeType(ContentService.MimeType.JSON);',
+          '}',
+          'function doPost(e) {',
+          '  const sh = getSheet();',
+          '  const body = JSON.parse(e.postData.contents || "{}");',
+          '  const rows = sh.getDataRange().getValues();',
+          '  const existingIds = new Set(rows.slice(1).map(r => String(r[0])));',
+          '  if (body.action === "upsert" && body.data && !existingIds.has(String(body.data.id))) {',
+          '    const t = body.data;',
+          '    sh.appendRow([t.id, t.date, t.symbol, t.currency, t.shares, t.buyPrice, t.sellPrice, t.totalBuy, t.totalFees, t.taxAmount, t.netProfit, t.netRoi]);',
+          '  } else if (body.action === "syncAll" && Array.isArray(body.data)) {',
+          '    body.data.forEach(t => {',
+          '      if (!existingIds.has(String(t.id))) {',
+          '        sh.appendRow([t.id, t.date, t.symbol, t.currency, t.shares, t.buyPrice, t.sellPrice, t.totalBuy, t.totalFees, t.taxAmount, t.netProfit, t.netRoi]);',
+          '      }',
+          '    });',
+          '  } else if (body.action === "delete" && body.data) {',
+          '    for (let i = rows.length - 1; i >= 1; i--) {',
+          '      if (String(rows[i][0]) === String(body.data.id)) sh.deleteRow(i + 1);',
+          '    }',
+          '  }',
+          '  return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);',
+          '}'
+        ].join('\n');
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(code).then(() => {
+            showToast('קוד ה-Apps Script הועתק!');
+          }).catch(() => fallbackCopy(code));
+        } else {
+          fallbackCopy(code);
+        }
+      });
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('קוד ה-Apps Script הועתק!');
+        } catch (e) {
+          showToast('לא ניתן להעתיק אוטומטית');
+        }
+        document.body.removeChild(ta);
+      }
+
+      // Init
+      if (savedPrefs) {
+        if (savedPrefs.symbol !== undefined) els.symbol.value = savedPrefs.symbol;
+        if (savedPrefs.buyPrice !== undefined) els.buyPrice.value = savedPrefs.buyPrice;
+        if (savedPrefs.qty !== undefined) els.qty.value = savedPrefs.qty;
+        if (savedPrefs.investAmount !== undefined) els.investAmount.value = savedPrefs.investAmount;
+        if (savedPrefs.sellPrice !== undefined) els.sellPrice.value = savedPrefs.sellPrice;
+      }
+      updateSheetsBadge();
+      els.date.value = new Date().toISOString().slice(0, 10);
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+      setPriceMode(state.priceMode, true);
+      renderCalc();
+      renderDCA();
+      renderHistory();
+      if (state.apiKey && state.priceMode === 'auto') {
+        fetchLivePrice();
+      }
+    })();
+  </script>
+</body>
+</html>
