@@ -10,7 +10,6 @@
   <meta name="apple-mobile-web-app-title" content="מחשבון מניות" />
   <link id="app-icon-link" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%230f172a'/%3E%3Cstop offset='100%25' stop-color='%231e293b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='112' fill='url(%23g)'/%3E%3Crect x='20' y='20' width='472' height='472' rx='96' fill='none' stroke='%2338bdf8' stroke-opacity='0.25' stroke-width='8'/%3E%3Cpath d='M96 344 L192 248 L264 304 L408 152' fill='none' stroke='%2310b981' stroke-width='36' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M328 152 H408 V232' fill='none' stroke='%2338bdf8' stroke-width='36' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <link id="apple-icon-link" rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%230f172a'/%3E%3Cstop offset='100%25' stop-color='%231e293b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='112' fill='url(%23g)'/%3E%3Crect x='20' y='20' width='472' height='472' rx='96' fill='none' stroke='%2338bdf8' stroke-opacity='0.25' stroke-width='8'/%3E%3Cpath d='M96 344 L192 248 L264 304 L408 152' fill='none' stroke='%2310b981' stroke-width='36' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M328 152 H408 V232' fill='none' stroke='%2338bdf8' stroke-width='36' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
-  <link id="app-manifest-link" rel="manifest" href="" />
   <title>מחשבון מניות — רווח, הפסד ומיצוע</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
@@ -502,6 +501,66 @@
         <div id="history-list" class="space-y-2.5"></div>
       </section>
 
+      <!-- TAB 4: TARGET PRICE (% UP / DOWN) -->
+      <section id="view-target" class="hidden space-y-4">
+        <div class="glass-card rounded-2xl p-4 space-y-2">
+          <div class="flex items-center justify-between">
+            <span id="target-direction-label" class="text-xs font-semibold text-rose-400">המניה צריכה לרדת ב:</span>
+            <span id="target-diff-badge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-400 num-ltr">-$80.00 למניה</span>
+          </div>
+          <div id="target-pct-display" class="text-3xl font-extrabold text-rose-400 num-ltr">-16.67%</div>
+          <div class="grid grid-cols-2 gap-2 pt-3 border-t border-slate-700/60 text-center">
+            <div class="bg-slate-900/60 rounded-xl p-2.5">
+              <div class="text-[11px] text-slate-400">שווי נוכחי</div>
+              <div id="target-cur-val" class="text-sm font-bold text-slate-100 mt-0.5 num-ltr">$4,800.00</div>
+            </div>
+            <div class="bg-slate-900/60 rounded-xl p-2.5">
+              <div class="text-[11px] text-slate-400">שווי במחיר יעד</div>
+              <div id="target-goal-val" class="text-sm font-bold text-sky-400 mt-0.5 num-ltr">$4,000.00</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-4 space-y-3.5">
+          <div class="flex items-end gap-2">
+            <div class="flex-1">
+              <label for="target-symbol" class="block text-xs text-slate-400 mb-1">סימבול (אופציונלי למשיכת מחיר)</label>
+              <input id="target-symbol" type="text" maxlength="12" value="MSFT" placeholder="למשל MSFT" dir="ltr" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2 text-sm font-semibold text-white placeholder-slate-500 uppercase text-left focus:outline-none focus:border-sky-400" />
+            </div>
+            <button type="button" id="target-fetch-btn" class="px-3 py-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 text-sky-300 text-xs font-semibold flex items-center gap-1.5 transition shrink-0">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              משוך מחיר חי
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="target-cur-price" class="block text-xs text-slate-400 mb-1">מחיר נוכחי</label>
+              <input id="target-cur-price" type="number" step="any" min="0" value="480" dir="ltr" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-semibold text-white text-left focus:outline-none focus:border-sky-400" />
+            </div>
+            <div>
+              <label for="target-goal-price" class="block text-xs text-slate-400 mb-1">מחיר יעד</label>
+              <input id="target-goal-price" type="number" step="any" min="0" value="400" dir="ltr" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-semibold text-white text-left focus:outline-none focus:border-sky-400" />
+            </div>
+          </div>
+
+          <!-- Quick % presets from current price -->
+          <div class="grid grid-cols-6 gap-1.5">
+            <button type="button" data-target-pct="-30" class="target-pct-btn py-1.5 rounded-lg text-xs font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20 active:scale-95 transition num-ltr">-30%</button>
+            <button type="button" data-target-pct="-20" class="target-pct-btn py-1.5 rounded-lg text-xs font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20 active:scale-95 transition num-ltr">-20%</button>
+            <button type="button" data-target-pct="-10" class="target-pct-btn py-1.5 rounded-lg text-xs font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20 active:scale-95 transition num-ltr">-10%</button>
+            <button type="button" data-target-pct="10" class="target-pct-btn py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 active:scale-95 transition num-ltr">+10%</button>
+            <button type="button" data-target-pct="20" class="target-pct-btn py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 active:scale-95 transition num-ltr">+20%</button>
+            <button type="button" data-target-pct="50" class="target-pct-btn py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 active:scale-95 transition num-ltr">+50%</button>
+          </div>
+
+          <div>
+            <label for="target-shares" class="block text-xs text-slate-400 mb-1">כמות מניות (אופציונלי לחישוב שווי)</label>
+            <input id="target-shares" type="number" step="any" min="0" value="10" dir="ltr" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm font-semibold text-white text-left focus:outline-none focus:border-sky-400" />
+          </div>
+        </div>
+      </section>
+
     </main>
 
     <!-- Toast Notification -->
@@ -510,10 +569,15 @@
     </div>
 
     <!-- Bottom Mobile Navigation Bar -->
-    <nav class="absolute bottom-0 inset-x-0 bg-slate-900/95 backdrop-blur border-t border-slate-800 px-4 py-2 grid grid-cols-3 gap-1 z-30">
+    <nav class="absolute bottom-0 inset-x-0 bg-slate-900/95 backdrop-blur border-t border-slate-800 px-2 py-2 grid grid-cols-4 gap-1 z-30">
       <button type="button" data-tab="calc" class="nav-tab tab-active flex flex-col items-center justify-center py-1.5 rounded-xl transition">
         <i data-lucide="calculator" class="w-5 h-5 mb-0.5"></i>
         <span class="text-[11px] font-semibold">מחשבון</span>
+        <span class="tab-indicator w-5 h-0.5 bg-sky-400 rounded-full mt-0.5"></span>
+      </button>
+      <button type="button" data-tab="target" class="nav-tab text-slate-400 flex flex-col items-center justify-center py-1.5 rounded-xl transition">
+        <i data-lucide="crosshair" class="w-5 h-5 mb-0.5"></i>
+        <span class="text-[11px] font-semibold">מחיר יעד</span>
         <span class="tab-indicator w-5 h-0.5 bg-sky-400 rounded-full mt-0.5"></span>
       </button>
       <button type="button" data-tab="dca" class="nav-tab text-slate-400 flex flex-col items-center justify-center py-1.5 rounded-xl transition">
@@ -644,6 +708,17 @@
         dcaTotalShares: document.getElementById('dca-total-shares'),
         dcaTotalCost: document.getElementById('dca-total-cost'),
         applyDcaBtn: document.getElementById('apply-dca-btn'),
+        // Target Price
+        targetDirectionLabel: document.getElementById('target-direction-label'),
+        targetDiffBadge: document.getElementById('target-diff-badge'),
+        targetPctDisplay: document.getElementById('target-pct-display'),
+        targetCurVal: document.getElementById('target-cur-val'),
+        targetGoalVal: document.getElementById('target-goal-val'),
+        targetSymbol: document.getElementById('target-symbol'),
+        targetFetchBtn: document.getElementById('target-fetch-btn'),
+        targetCurPrice: document.getElementById('target-cur-price'),
+        targetGoalPrice: document.getElementById('target-goal-price'),
+        targetShares: document.getElementById('target-shares'),
         // History
         histTotalProfit: document.getElementById('hist-total-profit'),
         histCount: document.getElementById('hist-count'),
@@ -875,6 +950,89 @@
         updateChart(d.buyPrice, d.shares, d.buyFee, d.sellFee);
       }
 
+      function renderTarget() {
+        const cur = num(els.targetCurPrice.value);
+        const goal = num(els.targetGoalPrice.value);
+        const shares = num(els.targetShares.value);
+
+        const diff = goal - cur;
+        const pct = cur > 0 ? (diff / cur) * 100 : 0;
+        const isUp = diff > 0;
+        const isDown = diff < 0;
+
+        if (cur <= 0) {
+          els.targetDirectionLabel.textContent = 'הזן מחיר נוכחי';
+          els.targetDirectionLabel.className = 'text-xs font-semibold text-slate-400';
+          els.targetPctDisplay.textContent = '0.00%';
+          els.targetPctDisplay.className = 'text-3xl font-extrabold text-slate-300 num-ltr';
+        } else if (isUp) {
+          els.targetDirectionLabel.textContent = 'המניה צריכה לעלות ב:';
+          els.targetDirectionLabel.className = 'text-xs font-semibold text-emerald-400';
+          els.targetPctDisplay.textContent = fmtPct(pct);
+          els.targetPctDisplay.className = 'text-3xl font-extrabold text-emerald-400 num-ltr';
+          els.targetDiffBadge.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 num-ltr';
+        } else if (isDown) {
+          els.targetDirectionLabel.textContent = 'המניה צריכה לרדת ב:';
+          els.targetDirectionLabel.className = 'text-xs font-semibold text-rose-400';
+          els.targetPctDisplay.textContent = fmtPct(pct);
+          els.targetPctDisplay.className = 'text-3xl font-extrabold text-rose-400 num-ltr';
+          els.targetDiffBadge.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-400 num-ltr';
+        } else {
+          els.targetDirectionLabel.textContent = 'המניה כבר במחיר היעד';
+          els.targetDirectionLabel.className = 'text-xs font-semibold text-sky-400';
+          els.targetPctDisplay.textContent = '0.00%';
+          els.targetPctDisplay.className = 'text-3xl font-extrabold text-sky-400 num-ltr';
+          els.targetDiffBadge.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-400 num-ltr';
+        }
+
+        els.targetDiffBadge.textContent = `${fmtMoney(diff, true)} למניה`;
+        els.targetCurVal.textContent = fmtMoney(cur * shares);
+        els.targetGoalVal.textContent = fmtMoney(goal * shares);
+      }
+
+      [els.targetCurPrice, els.targetGoalPrice, els.targetShares]
+        .forEach(input => input.addEventListener('input', renderTarget));
+
+      document.querySelectorAll('.target-pct-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const pct = parseFloat(btn.getAttribute('data-target-pct'));
+          const cur = num(els.targetCurPrice.value);
+          if (cur <= 0) {
+            showToast('הזן מחיר נוכחי תחילה');
+            return;
+          }
+          els.targetGoalPrice.value = Number((cur * (1 + pct / 100)).toFixed(2));
+          renderTarget();
+        });
+      });
+
+      els.targetFetchBtn.addEventListener('click', async () => {
+        const sym = (els.targetSymbol.value || '').trim().toUpperCase();
+        if (!sym) {
+          showToast('הזן שם סימבול');
+          return;
+        }
+        if (!state.apiKey) {
+          showToast('הזן מפתח Finnhub בלשונית המחשבון תחילה');
+          return;
+        }
+        try {
+          const url = `https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(sym)}&token=${encodeURIComponent(state.apiKey)}`;
+          const res = await fetch(url);
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const data = await res.json();
+          if (data && typeof data.c === 'number' && data.c > 0) {
+            els.targetCurPrice.value = Number(data.c.toFixed(2));
+            renderTarget();
+            showToast(`עודכן מחיר ${sym}: ${state.currency}${data.c.toFixed(2)}`);
+          } else {
+            showToast(`לא נמצא מחיר עבור ${sym}`);
+          }
+        } catch (err) {
+          showToast('שגיאה במשיכת המחיר');
+        }
+      });
+
       function renderDCA() {
         const curShares = num(els.dcaCurShares.value);
         const curPrice = num(els.dcaCurPrice.value);
@@ -1071,6 +1229,7 @@
             p.textContent = state.currency;
           });
           renderCalc();
+          renderTarget();
           renderDCA();
           renderHistory();
         });
@@ -1356,6 +1515,7 @@
       function switchTab(tab) {
         state.activeTab = tab;
         document.getElementById('view-calc').classList.toggle('hidden', tab !== 'calc');
+        document.getElementById('view-target').classList.toggle('hidden', tab !== 'target');
         document.getElementById('view-dca').classList.toggle('hidden', tab !== 'dca');
         document.getElementById('view-history').classList.toggle('hidden', tab !== 'history');
 
@@ -1777,20 +1937,7 @@
           if (appleLink) appleLink.href = pngUrl;
           if (iconLink) iconLink.href = pngUrl;
 
-          const manifest = {
-            name: 'מחשבון מניות — רווח והפסד',
-            short_name: 'מחשבון מניות',
-            start_url: '.',
-            display: 'standalone',
-            background_color: '#0b1120',
-            theme_color: '#0f172a',
-            icons: [
-              { src: pngUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
-            ]
-          };
-          const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
-          const manifestLink = document.getElementById('app-manifest-link');
-          if (manifestLink) manifestLink.href = URL.createObjectURL(blob);
+
         } catch (e) {}
       })();
 
@@ -1807,6 +1954,7 @@
       if (typeof lucide !== 'undefined') lucide.createIcons();
       setPriceMode(state.priceMode, true);
       renderCalc();
+      renderTarget();
       renderDCA();
       renderHistory();
       if (state.apiKey && state.priceMode === 'auto') {
