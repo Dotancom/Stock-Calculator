@@ -75,11 +75,19 @@
         </div>
       </div>
 
-      <!-- Currency Selector -->
-      <div class="flex items-center bg-slate-800/90 p-1 rounded-xl border border-slate-700/70" role="group" aria-label="בחירת מטבע">
+      <div class="flex items-center gap-1.5 shrink-0">
+        <!-- Live USD/ILS Badge -->
+        <button type="button" id="header-fx-badge" title="שער דולר/שקל נוכחי — לחץ לרענון" class="px-2 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700/70 text-[11px] font-bold text-sky-300 num-ltr flex items-center gap-1 transition">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"></span>
+          <span id="header-fx-text">$1 = ₪3.31</span>
+        </button>
+
+        <!-- Currency Selector -->
+        <div class="flex items-center bg-slate-800/90 p-1 rounded-xl border border-slate-700/70" role="group" aria-label="בחירת מטבע">
         <button type="button" data-currency="$" class="currency-btn px-2.5 py-1 text-xs font-semibold rounded-lg transition bg-sky-500 text-slate-950">$</button>
         <button type="button" data-currency="₪" class="currency-btn px-2.5 py-1 text-xs font-semibold rounded-lg transition text-slate-300 hover:text-white">₪</button>
         <button type="button" data-currency="€" class="currency-btn px-2.5 py-1 text-xs font-semibold rounded-lg transition text-slate-300 hover:text-white">€</button>
+        </div>
       </div>
     </header>
 
@@ -787,6 +795,8 @@
         toggleTaxBtn: document.getElementById('toggle-tax-btn'),
         toggleTaxKnob: document.getElementById('toggle-tax-knob'),
         applyBankFeesBtn: document.getElementById('apply-bank-fees-btn'),
+        headerFxBadge: document.getElementById('header-fx-badge'),
+        headerFxText: document.getElementById('header-fx-text'),
         inputUsdIls: document.getElementById('input-usd-ils'),
         inputBuyUsdIls: document.getElementById('input-buy-usd-ils'),
         toggleIlsBtn: document.getElementById('toggle-ils-btn'),
@@ -1054,6 +1064,7 @@
         els.badgeRoi.textContent = fmtPct(d.netRoi);
         els.grossRoiDisplay.textContent = fmtPct(d.grossRoi);
         const ilsRate = num(els.inputUsdIls.value) || 3.31;
+        if (els.headerFxText) els.headerFxText.textContent = `$1 = ₪${ilsRate.toFixed(2)}`;
         const buyIlsRate = num(els.inputBuyUsdIls.value) || ilsRate;
         let effectiveTaxUsd = d.taxAmount;
         let realTaxIls = d.taxAmount * ilsRate;
@@ -1759,7 +1770,7 @@
           return;
         }
         const reader = new FileReader();
-        reader.onload = (ev) => {
+        reader.onload = async (ev) => {
           try {
             const data = new Uint8Array(ev.target.result);
             const wb = XLSX.read(data, { type: 'array' });
@@ -1777,6 +1788,19 @@
             const idxClearFee = headers.findIndex(h => !h.includes('תאריך') && (h.includes('עמלה') || h.includes('הוצ')) && h.includes('סליקה'));
             const idxNet = headers.findIndex(h => h.includes('כספי-נטו'));
             const idxCorrFee = headers.findIndex(h => h.includes('קורספונדנט'));
+
+            const uniqueDates = new Set();
+            for (let i = headerIdx + 1; i < rows.length; i++) {
+              const r = rows[i];
+              if (!r || !r[idxName]) continue;
+              if (String(r[idxType] || '').trim() !== 'קניה') continue;
+              uniqueDates.add(parseExcelDate(r[idxDate]));
+            }
+            const dateRateMap = {};
+            await Promise.all(Array.from(uniqueDates).map(async (dt) => {
+              const rFx = await fetchHistoricalFxRate(dt);
+              if (rFx) dateRateMap[dt] = rFx;
+            }));
 
             let imported = 0;
             let updated = 0;
@@ -1810,6 +1834,7 @@
               );
               if (!existingTrade) {
                 existingIds.add(tradeId);
+                const histFx = dateRateMap[dateStr] || 0;
                 state.trades.push({
                   id: tradeId,
                   bankName: upperName,
@@ -1824,6 +1849,7 @@
                   totalFees: buyFee,
                   totalBuy,
                   totalSell: shares * buyPrice,
+                  buyUsdIls: histFx,
                   taxAmount: 0,
                   netProfit: Number((shares * buyPrice - totalBuy).toFixed(2)),
                   grossRoi: 0,
@@ -1831,12 +1857,15 @@
                   breakeven: shares > 0 ? Number((totalBuy / shares).toFixed(4)) : 0
                 });
                 imported += 1;
-              } else if (existingTrade.buyFee !== buyFee || existingTrade.symbol !== sym || !existingTrade.bankName) {
+              } else if (existingTrade.buyFee !== buyFee || existingTrade.symbol !== sym || !existingTrade.bankName || (!existingTrade.buyUsdIls && dateRateMap[dateStr])) {
                 existingTrade.bankName = upperName;
                 existingTrade.symbol = sym;
                 existingTrade.buyFee = buyFee;
                 existingTrade.totalFees = Number((buyFee + (Number(existingTrade.sellFee) || 0)).toFixed(2));
                 existingTrade.totalBuy = totalBuy;
+                if (!existingTrade.buyUsdIls && dateRateMap[dateStr]) {
+                  existingTrade.buyUsdIls = dateRateMap[dateStr];
+                }
                 updated += 1;
               }
             }
@@ -1949,6 +1978,14 @@
             els.sellFee.value = trade.sellFee || 0;
             els.inputBuyUsdIls.value = trade.buyUsdIls || '';
             setEditMode(trade.id);
+            if (!trade.buyUsdIls && trade.date) {
+              fetchHistoricalFxRate(trade.date).then(rate => {
+                if (rate && state.editingTradeId === trade.id && !els.inputBuyUsdIls.value) {
+                  els.inputBuyUsdIls.value = rate;
+                  renderCalc();
+                }
+              });
+            }
             switchTab('calc');
             renderCalc();
             showToast('ערוך את הנתונים ולחץ על "עדכן עסקה"');
@@ -2440,29 +2477,97 @@
       renderTarget();
       renderDCA();
       renderHistory();
+      const fxDateCache = {};
+
+      async function fetchHistoricalFxRate(dateStr) {
+        if (!dateStr) return null;
+        const today = new Date().toISOString().slice(0, 10);
+        if (dateStr >= today) return null;
+        if (fxDateCache[dateStr] !== undefined) return fxDateCache[dateStr];
+        try {
+          const res = await fetch(`https://api.frankfurter.app/${encodeURIComponent(dateStr)}?from=USD&to=ILS`);
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const data = await res.json();
+          if (data && data.rates && typeof data.rates.ILS === 'number') {
+            const val = Number(data.rates.ILS.toFixed(2));
+            fxDateCache[dateStr] = val;
+            return val;
+          }
+        } catch (err) {}
+        fxDateCache[dateStr] = null;
+        return null;
+      }
+
       async function fetchLiveFxRate(silent = true) {
         try {
           const res = await fetch('https://open.er-api.com/v6/latest/USD');
           if (!res.ok) throw new Error('HTTP ' + res.status);
           const data = await res.json();
           if (data && data.rates && typeof data.rates.ILS === 'number') {
-            els.inputUsdIls.value = Number(data.rates.ILS.toFixed(2));
+            const val = Number(data.rates.ILS.toFixed(2));
+            els.inputUsdIls.value = val;
+            if (els.headerFxText) els.headerFxText.textContent = `$1 = ₪${val.toFixed(2)}`;
             renderCalc();
             renderHistory();
-            if (!silent) showToast(`עודכן שער $: ₪${data.rates.ILS.toFixed(2)}`);
+            if (!silent) showToast(`עודכן שער $: ₪${val.toFixed(2)}`);
           }
         } catch (err) {
           if (!silent) showToast('לא ניתן למשוך שער $ כרגע');
         }
       }
 
+      async function backfillHistoricalFxForTrades() {
+        const today = new Date().toISOString().slice(0, 10);
+        const missingDates = new Set();
+        state.trades.forEach(t => {
+          if (t.date && t.date < today && (!t.buyUsdIls || Number(t.buyUsdIls) <= 0)) {
+            missingDates.add(t.date);
+          }
+        });
+        if (missingDates.size === 0) return;
+        const rates = {};
+        await Promise.all(Array.from(missingDates).map(async (dt) => {
+          const r = await fetchHistoricalFxRate(dt);
+          if (r) rates[dt] = r;
+        }));
+        let changed = false;
+        state.trades.forEach(t => {
+          if (t.date && (!t.buyUsdIls || Number(t.buyUsdIls) <= 0) && rates[t.date]) {
+            t.buyUsdIls = rates[t.date];
+            changed = true;
+          }
+        });
+        if (changed) {
+          saveTradesToStorage();
+          renderHistory();
+        }
+      }
+
+      els.date.addEventListener('change', async () => {
+        const dt = els.date.value;
+        const today = new Date().toISOString().slice(0, 10);
+        if (!dt || dt >= today) {
+          els.inputBuyUsdIls.value = '';
+          renderCalc();
+          return;
+        }
+        const rate = await fetchHistoricalFxRate(dt);
+        if (rate && els.date.value === dt) {
+          els.inputBuyUsdIls.value = rate;
+          renderCalc();
+          showToast(`שער $ לתאריך ${dt}: ₪${rate.toFixed(2)}`);
+        }
+      });
+
       els.fetchFxBtn.addEventListener('click', () => fetchLiveFxRate(false));
+      if (els.headerFxBadge) els.headerFxBadge.addEventListener('click', () => fetchLiveFxRate(false));
 
       // Reflect initial ILS toggle state
       els.toggleIlsBtn.setAttribute('aria-pressed', String(state.ilsEnabled));
       els.toggleIlsBtn.className = `w-11 h-6 rounded-full relative transition-colors ${state.ilsEnabled ? 'bg-sky-500' : 'bg-slate-700'}`;
       els.toggleIlsKnob.style.transform = state.ilsEnabled ? 'translateX(-20px)' : 'translateX(0)';
       fetchLiveFxRate(true);
+      backfillHistoricalFxForTrades();
 
       if (state.apiKey && state.priceMode === 'auto') {
         fetchLivePrice();
