@@ -436,12 +436,21 @@
             <div class="flex items-center gap-1.5">
               <span class="text-xs text-slate-400">פוזיציה:</span>
               <span id="pos-symbol-title" class="text-base font-extrabold text-white num-ltr">NIO</span>
+              <button type="button" id="pos-rename-sym-btn" title="שנה סימבול" class="p-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-sky-300 transition">
+                <i data-lucide="pencil" class="w-3 h-3"></i>
+              </button>
               <span id="pos-roi-badge" class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 num-ltr">+0.00%</span>
             </div>
             <div class="inline-flex bg-slate-900 border border-slate-700 rounded-lg p-0.5 shrink-0">
               <button type="button" id="pos-fees-on-btn" class="px-2 py-1 text-[10px] font-bold rounded-md bg-sky-500 text-slate-950 transition">כולל עמלות</button>
               <button type="button" id="pos-fees-off-btn" class="px-2 py-1 text-[10px] font-bold rounded-md text-slate-300 transition">ללא עמלות</button>
             </div>
+          </div>
+
+          <div id="pos-rename-bar" class="hidden flex items-center gap-2 bg-slate-900/80 border border-slate-700 rounded-xl p-2">
+            <input id="pos-rename-input" type="text" placeholder="סימבול חדש (למשל SPACX)" class="flex-1 min-w-0 bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white uppercase num-ltr focus:outline-none focus:border-sky-400" />
+            <button type="button" id="pos-rename-save-btn" class="px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold transition">שמור</button>
+            <button type="button" id="pos-rename-cancel-btn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition">ביטול</button>
           </div>
 
           <div class="flex items-baseline justify-between gap-2">
@@ -677,6 +686,22 @@
       const API_KEY_STORAGE = 'stock_calc_finnhub_key_v1';
       const SHEETS_URL_STORAGE = 'stock_calc_sheets_url_v1';
       const PREFS_STORAGE = 'stock_calc_prefs_v1';
+      const SYMBOL_MAP_STORAGE = 'stock_calc_symbol_map_v1';
+
+      function loadSymbolMap() {
+        try {
+          const raw = localStorage.getItem(SYMBOL_MAP_STORAGE);
+          return raw ? JSON.parse(raw) : {};
+        } catch (e) {
+          return {};
+        }
+      }
+
+      function saveSymbolMap(map) {
+        try {
+          localStorage.setItem(SYMBOL_MAP_STORAGE, JSON.stringify(map));
+        } catch (e) {}
+      }
 
       const state = {
         currency: '$',
@@ -820,6 +845,11 @@
         histAllSummary: document.getElementById('hist-all-summary'),
         histSymbolSummary: document.getElementById('hist-symbol-summary'),
         posSymbolTitle: document.getElementById('pos-symbol-title'),
+        posRenameSymBtn: document.getElementById('pos-rename-sym-btn'),
+        posRenameBar: document.getElementById('pos-rename-bar'),
+        posRenameInput: document.getElementById('pos-rename-input'),
+        posRenameSaveBtn: document.getElementById('pos-rename-save-btn'),
+        posRenameCancelBtn: document.getElementById('pos-rename-cancel-btn'),
         posRoiBadge: document.getElementById('pos-roi-badge'),
         posProfitDisplay: document.getElementById('pos-profit-display'),
         posTotalShares: document.getElementById('pos-total-shares'),
@@ -1698,7 +1728,8 @@
         'ARCHER AVIATION': 'ACHR',
         'XPENG INC - ADR': 'XPEV',
         'NIO INC - ADR': 'NIO',
-        'BLINK CHANGING': 'BLNK'
+        'BLINK CHANGING': 'BLNK',
+        'SPACE EXPLORATI': 'SPACX'
       };
 
       function parseExcelDate(val) {
@@ -1757,7 +1788,9 @@
               if (actionType !== 'קניה') continue;
 
               const name = String(r[idxName]).trim();
-              const sym = BANK_NAME_TO_SYMBOL[name.toUpperCase()] || name.split(' ')[0].toUpperCase();
+              const upperName = name.toUpperCase();
+              const customMap = loadSymbolMap();
+              const sym = (customMap[upperName] || BANK_NAME_TO_SYMBOL[upperName] || name.split(' ')[0]).toUpperCase();
               const shares = Math.abs(Number(r[idxQty]) || 0);
               const buyPrice = Number(r[idxPrice]) || 0;
               if (shares <= 0 || buyPrice <= 0) continue;
@@ -1769,11 +1802,17 @@
               const dateStr = parseExcelDate(r[idxDate]);
               const tradeId = `bank_${sym}_${dateStr}_${shares}_${buyPrice}`.replace(/[^a-zA-Z0-9_]/g, '');
 
-              const existingTrade = state.trades.find(t => String(t.id) === tradeId);
+              const existingTrade = state.trades.find(t =>
+                String(t.id) === tradeId ||
+                (String(t.id).startsWith('bank_') &&
+                  (t.bankName === upperName || (upperName === 'SPACE EXPLORATI' && String(t.symbol).toUpperCase() === 'SPACE')) &&
+                  t.date === dateStr && Number(t.shares) === shares && Number(t.buyPrice) === buyPrice)
+              );
               if (!existingTrade) {
                 existingIds.add(tradeId);
                 state.trades.push({
                   id: tradeId,
+                  bankName: upperName,
                   symbol: sym,
                   date: dateStr,
                   currency: '$',
@@ -1792,7 +1831,9 @@
                   breakeven: shares > 0 ? Number((totalBuy / shares).toFixed(4)) : 0
                 });
                 imported += 1;
-              } else if (existingTrade.buyFee !== buyFee) {
+              } else if (existingTrade.buyFee !== buyFee || existingTrade.symbol !== sym || !existingTrade.bankName) {
+                existingTrade.bankName = upperName;
+                existingTrade.symbol = sym;
                 existingTrade.buyFee = buyFee;
                 existingTrade.totalFees = Number((buyFee + (Number(existingTrade.sellFee) || 0)).toFixed(2));
                 existingTrade.totalBuy = totalBuy;
@@ -1807,6 +1848,61 @@
           }
         };
         reader.readAsArrayBuffer(file);
+      });
+
+      els.posRenameSymBtn.addEventListener('click', () => {
+        const sym = state.selectedSymbolFilter;
+        if (!sym || sym === 'ALL') return;
+        els.posRenameInput.value = sym;
+        els.posRenameBar.classList.toggle('hidden');
+        if (!els.posRenameBar.classList.contains('hidden')) {
+          els.posRenameInput.focus();
+          els.posRenameInput.select();
+        }
+      });
+
+      els.posRenameCancelBtn.addEventListener('click', () => {
+        els.posRenameBar.classList.add('hidden');
+      });
+
+      function applySymbolRename() {
+        const oldSym = state.selectedSymbolFilter;
+        const newSym = (els.posRenameInput.value || '').trim().toUpperCase();
+        if (!oldSym || oldSym === 'ALL' || !newSym || newSym === oldSym) {
+          els.posRenameBar.classList.add('hidden');
+          return;
+        }
+        const customMap = loadSymbolMap();
+        let renamedCount = 0;
+        state.trades.forEach(t => {
+          if ((t.symbol || '').trim().toUpperCase() === oldSym) {
+            t.symbol = newSym;
+            if (t.bankName) customMap[t.bankName] = newSym;
+            renamedCount += 1;
+          }
+        });
+        if (oldSym === 'SPACE') customMap['SPACE EXPLORATI'] = newSym;
+        saveSymbolMap(customMap);
+        if (state.symbolCheckPrices[oldSym] !== undefined) {
+          state.symbolCheckPrices[newSym] = state.symbolCheckPrices[oldSym];
+          delete state.symbolCheckPrices[oldSym];
+        }
+        state.selectedSymbolFilter = newSym;
+        els.posRenameBar.classList.add('hidden');
+        saveTradesToStorage();
+        renderHistory();
+        if (state.sheetsUrl && renamedCount > 0) {
+          syncTradeToSheets('syncAll', state.trades);
+        }
+        showToast(`הסימבול שונה ל-${newSym} (${renamedCount} עסקאות) וייזכר בייבוא הבא`);
+      }
+
+      els.posRenameSaveBtn.addEventListener('click', applySymbolRename);
+      els.posRenameInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          applySymbolRename();
+        }
       });
 
       els.posFetchLiveBtn.addEventListener('click', async () => {
