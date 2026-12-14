@@ -14,6 +14,7 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     :root {
       --bg-app: #0f172a;
@@ -110,13 +111,17 @@
               <div id="total-buy-display" class="text-xs font-bold text-slate-100 mt-0.5 num-ltr">$1,500.00</div>
             </div>
             <div class="bg-slate-900/60 rounded-xl p-2">
-              <div class="text-[11px] text-slate-400">תמורת מכירה</div>
-              <div id="total-sell-display" class="text-xs font-bold text-slate-100 mt-0.5 num-ltr">$1,725.00</div>
+              <div class="text-[11px] text-slate-400">נטו ביד (אחרי הכל)</div>
+              <div id="total-sell-display" class="text-xs font-bold text-emerald-300 mt-0.5 num-ltr">$1,725.00</div>
             </div>
             <div class="bg-slate-900/60 rounded-xl p-2">
               <div class="text-[11px] text-slate-400">נקודת איזון</div>
               <div id="breakeven-display" class="text-xs font-bold text-sky-400 mt-0.5 num-ltr">$150.00</div>
             </div>
+          </div>
+          <div id="ils-equiv-row" class="hidden mt-2 flex items-center justify-between text-[11px] bg-slate-900/50 rounded-lg px-2.5 py-1.5 text-slate-300">
+            <span>שווי בשקלים (לפי שער <span id="ils-rate-badge" class="num-ltr">3.31</span>):</span>
+            <span id="ils-net-display" class="font-bold text-white num-ltr">₪0.00 (רווח: ₪0.00)</span>
           </div>
 
           <!-- Break-Even Rise Needed Box -->
@@ -239,14 +244,39 @@
             </button>
 
             <div id="advanced-panel" class="hidden pt-2.5 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] text-slate-400">עמלות סליקה + קורספונדנט</span>
+                <button type="button" id="apply-bank-fees-btn" class="text-[11px] font-semibold text-sky-400 hover:text-sky-300 underline">חשב עמלות בנק אוטומטית</button>
+              </div>
               <div class="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label for="input-buy-fee" class="block text-[11px] text-slate-400 mb-1">עמלת קנייה</label>
+                  <label for="input-buy-fee" class="block text-[11px] text-slate-400 mb-1">סה"כ עמלות קנייה</label>
                   <input id="input-buy-fee" type="number" step="any" min="0" value="0" dir="ltr" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-400 text-left" />
                 </div>
                 <div>
-                  <label for="input-sell-fee" class="block text-[11px] text-slate-400 mb-1">עמלת מכירה</label>
+                  <label for="input-sell-fee" class="block text-[11px] text-slate-400 mb-1">סה"כ עמלות מכירה</label>
                   <input id="input-sell-fee" type="number" step="any" min="0" value="0" dir="ltr" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-400 text-left" />
+                </div>
+              </div>
+              <div class="bg-slate-900/70 rounded-xl px-3 py-2 border border-slate-800 space-y-2">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <div class="text-xs font-medium text-slate-200">חישוב מס ושווי בשקלים (USD/ILS)</div>
+                    <div class="text-[11px] text-slate-400">כולל התאמת שער עלות למס לפי יום הקנייה</div>
+                  </div>
+                  <button type="button" id="toggle-ils-btn" aria-pressed="false" class="w-11 h-6 rounded-full bg-slate-700 relative transition-colors">
+                    <span id="toggle-ils-knob" class="block w-4 h-4 rounded-full bg-white absolute top-1 right-1 transition-transform"></span>
+                  </button>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label for="input-buy-usd-ils" class="block text-[10px] text-slate-400 mb-0.5">שער $ בקנייה (למס)</label>
+                    <input id="input-buy-usd-ils" type="number" step="0.01" min="0" placeholder="לפי נוכחי" dir="ltr" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white text-left focus:outline-none focus:border-sky-400" />
+                  </div>
+                  <div>
+                    <label for="input-usd-ils" class="block text-[10px] text-slate-400 mb-0.5">שער $ נוכחי</label>
+                    <input id="input-usd-ils" type="number" step="0.01" min="0" value="3.31" dir="ltr" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white text-left focus:outline-none focus:border-sky-400" />
+                  </div>
                 </div>
               </div>
 
@@ -411,17 +441,30 @@
 
           <div class="grid grid-cols-2 gap-2 pt-2.5 border-t border-slate-700/60 text-center">
             <div class="bg-slate-900/60 rounded-xl p-2">
-              <div class="text-[11px] text-slate-400">מחיר קנייה ממוצע</div>
+              <div class="text-[11px] text-slate-400">ממוצע קנייה (כולל עמלות)</div>
               <div id="pos-avg-buy" class="text-sm font-bold text-sky-400 mt-0.5 num-ltr">$0.00</div>
+              <div id="pos-avg-gross" class="text-[10px] text-slate-400 num-ltr">ללא עמלות: $0.00</div>
             </div>
             <div class="bg-slate-900/60 rounded-xl p-2">
-              <div class="text-[11px] text-slate-400">עלות כוללת</div>
+              <div class="text-[11px] text-slate-400">עלות כוללת (נטו)</div>
               <div id="pos-total-cost" class="text-sm font-bold text-slate-100 mt-0.5 num-ltr">$0.00</div>
+              <div id="pos-net-in-hand" class="text-[10px] text-emerald-300 num-ltr">נטו ביד: $0.00</div>
             </div>
           </div>
 
-          <!-- Current / Check Price + Live Fetch -->
-          <div class="pt-2 border-t border-slate-800 space-y-1.5">
+          <div id="pos-ils-bar" class="hidden bg-slate-900/60 rounded-xl px-3 py-2 text-[11px] text-slate-300 space-y-1">
+            <div class="flex items-center justify-between">
+              <span>נטו ביד בשקלים (שער <span id="pos-ils-rate" class="num-ltr">3.31</span>):</span>
+              <span id="pos-ils-val" class="font-bold text-white num-ltr">₪0.00</span>
+            </div>
+            <div class="flex items-center justify-between text-slate-400">
+              <span>שער עלות למס: <strong id="pos-tax-cost-basis" class="text-sky-300 num-ltr">$0.00</strong></span>
+              <span>מס / מגן מס: <strong id="pos-tax-shield" class="text-slate-200 num-ltr">₪0.00</strong></span>
+            </div>
+          </div>
+
+          <!-- Current / Check Price + Est Sell Fee + Live Fetch -->
+          <div class="pt-2 border-t border-slate-800 space-y-2">
             <div class="flex items-center justify-between">
               <label for="pos-current-price" class="text-[11px] text-slate-400">מחיר נוכחי לבדיקה</label>
               <button type="button" id="pos-fetch-live-btn" class="px-2 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 text-sky-300 text-[11px] font-semibold flex items-center gap-1 transition">
@@ -429,7 +472,14 @@
                 משוך מחיר חי
               </button>
             </div>
-            <input id="pos-current-price" type="number" step="any" min="0" dir="ltr" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm font-semibold text-white text-left focus:outline-none focus:border-sky-400" />
+            <div class="grid grid-cols-3 gap-2">
+              <div class="col-span-2">
+                <input id="pos-current-price" type="number" step="any" min="0" dir="ltr" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm font-semibold text-white text-left focus:outline-none focus:border-sky-400" />
+              </div>
+              <div>
+                <input id="pos-sell-fee" type="number" step="any" min="0" value="15" placeholder="עמלת מכירה" title="עמלת מכירה משוערת" dir="ltr" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-slate-200 text-left focus:outline-none focus:border-sky-400" />
+              </div>
+            </div>
           </div>
         </div>
 
@@ -442,7 +492,12 @@
             </span>
             <span class="text-[11px] text-slate-400">נשמר במכשיר</span>
           </div>
-          <div class="grid grid-cols-3 gap-2">
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="import-xlsx-btn" class="col-span-2 py-2.5 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+              <i data-lucide="file-up" class="w-4 h-4"></i>
+              ייבוא אקסל מהבנק (Perut.xlsx)
+            </button>
+            <input id="import-xlsx-file" type="file" accept=".xlsx,.xls" class="hidden" />
             <button type="button" id="export-csv-btn" class="py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center justify-center gap-1 transition">
               <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-emerald-400"></i>
               ייצוא CSV
@@ -451,9 +506,9 @@
               <i data-lucide="download" class="w-3.5 h-3.5 text-sky-400"></i>
               גיבוי JSON
             </button>
-            <button type="button" id="import-json-btn" class="py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center justify-center gap-1 transition">
+            <button type="button" id="import-json-btn" class="col-span-2 py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center justify-center gap-1 transition">
               <i data-lucide="upload" class="w-3.5 h-3.5 text-amber-400"></i>
-              שחזור JSON
+              שחזור גיבוי JSON
             </button>
             <input id="import-json-file" type="file" accept=".json,application/json" class="hidden" />
           </div>
@@ -606,6 +661,7 @@
         inputMode: 'shares', // 'shares' | 'amount'
         priceMode: 'manual', // 'manual' | 'auto'
         taxEnabled: false,
+        ilsEnabled: false,
         advancedOpen: false,
         sheetsOpen: false,
         activeTab: 'calc',
@@ -682,6 +738,14 @@
         advancedChevron: document.getElementById('advanced-chevron'),
         toggleTaxBtn: document.getElementById('toggle-tax-btn'),
         toggleTaxKnob: document.getElementById('toggle-tax-knob'),
+        applyBankFeesBtn: document.getElementById('apply-bank-fees-btn'),
+        inputUsdIls: document.getElementById('input-usd-ils'),
+        inputBuyUsdIls: document.getElementById('input-buy-usd-ils'),
+        toggleIlsBtn: document.getElementById('toggle-ils-btn'),
+        toggleIlsKnob: document.getElementById('toggle-ils-knob'),
+        ilsEquivRow: document.getElementById('ils-equiv-row'),
+        ilsRateBadge: document.getElementById('ils-rate-badge'),
+        ilsNetDisplay: document.getElementById('ils-net-display'),
         saveTradeBtn: document.getElementById('save-trade-btn'),
         saveTradeLabel: document.getElementById('save-trade-label'),
         editModeBanner: document.getElementById('edit-mode-banner'),
@@ -732,9 +796,19 @@
         posProfitDisplay: document.getElementById('pos-profit-display'),
         posTotalShares: document.getElementById('pos-total-shares'),
         posAvgBuy: document.getElementById('pos-avg-buy'),
+        posAvgGross: document.getElementById('pos-avg-gross'),
         posTotalCost: document.getElementById('pos-total-cost'),
+        posNetInHand: document.getElementById('pos-net-in-hand'),
+        posIlsBar: document.getElementById('pos-ils-bar'),
+        posIlsRate: document.getElementById('pos-ils-rate'),
+        posIlsVal: document.getElementById('pos-ils-val'),
+        posTaxCostBasis: document.getElementById('pos-tax-cost-basis'),
+        posTaxShield: document.getElementById('pos-tax-shield'),
         posCurrentPrice: document.getElementById('pos-current-price'),
+        posSellFee: document.getElementById('pos-sell-fee'),
         posFetchLiveBtn: document.getElementById('pos-fetch-live-btn'),
+        importXlsxBtn: document.getElementById('import-xlsx-btn'),
+        importXlsxFile: document.getElementById('import-xlsx-file'),
         historyList: document.getElementById('history-list'),
         clearHistoryBtn: document.getElementById('clear-history-btn'),
         exportCsvBtn: document.getElementById('export-csv-btn'),
@@ -884,6 +958,7 @@
         return {
           symbol: (els.symbol.value || '').trim().toUpperCase(),
           date: els.date.value || new Date().toISOString().slice(0, 10),
+          buyUsdIls: num(els.inputBuyUsdIls.value) || 0,
           buyPrice,
           sellPrice,
           shares,
@@ -913,8 +988,34 @@
         els.netProfitDisplay.textContent = fmtMoney(d.netProfit, true);
         els.badgeRoi.textContent = fmtPct(d.netRoi);
         els.grossRoiDisplay.textContent = fmtPct(d.grossRoi);
+        const ilsRate = num(els.inputUsdIls.value) || 3.31;
+        const buyIlsRate = num(els.inputBuyUsdIls.value) || ilsRate;
+        let effectiveTaxUsd = d.taxAmount;
+        let realTaxIls = d.taxAmount * ilsRate;
+        if (state.ilsEnabled && state.currency === '$' && state.taxEnabled) {
+          const sellIls = Math.max(0, d.totalSell) * ilsRate;
+          const buyIls = d.totalBuy * buyIlsRate;
+          const taxBaseIls = sellIls - buyIls;
+          const ratePct = Math.min(100, num(els.taxRate.value)) / 100;
+          realTaxIls = taxBaseIls > 0 ? taxBaseIls * ratePct : 0;
+          effectiveTaxUsd = ilsRate > 0 ? realTaxIls / ilsRate : 0;
+          els.taxAmountDisplay.textContent = `${fmtMoney(effectiveTaxUsd)} (₪${realTaxIls.toFixed(2)})`;
+        }
+
+        const netInHand = Math.max(0, d.totalSell - effectiveTaxUsd);
+        const adjNetProfit = d.totalSell - d.totalBuy - effectiveTaxUsd;
         els.totalBuyDisplay.textContent = fmtMoney(d.totalBuy);
-        els.totalSellDisplay.textContent = fmtMoney(Math.max(0, d.totalSell));
+        els.totalSellDisplay.textContent = fmtMoney(netInHand);
+
+        if (state.ilsEnabled && state.currency === '$') {
+          els.ilsEquivRow.classList.remove('hidden');
+          els.ilsRateBadge.textContent = ilsRate.toFixed(2);
+          const ilsVal = (netInHand * ilsRate).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          const ilsProf = (adjNetProfit * ilsRate).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          els.ilsNetDisplay.textContent = `₪${ilsVal} (רווח: ${adjNetProfit >= 0 ? '+' : ''}₪${ilsProf})`;
+        } else {
+          els.ilsEquivRow.classList.add('hidden');
+        }
         els.breakevenDisplay.textContent = fmtMoney(d.breakeven);
 
         // Break-Even rise needed from buy price (to cover fees)
@@ -1099,7 +1200,8 @@
           if (idx === 0) latestSellPrice = Number(t.sellPrice) || bp;
         });
 
-        const avgBuy = totalShares > 0 ? weightedBuySum / totalShares : 0;
+        const avgGross = totalShares > 0 ? weightedBuySum / totalShares : 0;
+        const avgNet = totalShares > 0 ? totalCost / totalShares : 0;
         if (state.symbolCheckPrices[sym] === undefined) {
           state.symbolCheckPrices[sym] = latestSellPrice;
           els.posCurrentPrice.value = Number(latestSellPrice.toFixed(2));
@@ -1108,19 +1210,53 @@
         }
 
         const checkPrice = num(els.posCurrentPrice.value);
-        const currentValue = checkPrice * totalShares;
-        const posProfit = currentValue - totalCost;
+        const estSellFee = num(els.posSellFee.value);
+        const grossValue = checkPrice * totalShares;
+        const netProceedsBeforeTax = Math.max(0, grossValue - estSellFee);
+        const profitBeforeTax = netProceedsBeforeTax - totalCost;
+        const taxRate = state.taxEnabled ? Math.min(100, num(els.taxRate.value)) : 0;
+        const estTax = profitBeforeTax > 0 ? profitBeforeTax * (taxRate / 100) : 0;
+        const posProfit = profitBeforeTax - estTax;
+        const netInHand = Math.max(0, netProceedsBeforeTax - estTax);
         const posRoi = totalCost > 0 ? (posProfit / totalCost) * 100 : 0;
         const isProfit = posProfit >= 0;
 
         els.posSymbolTitle.textContent = sym;
         els.posTotalShares.textContent = totalShares.toLocaleString('en-US', { maximumFractionDigits: 4 });
-        els.posAvgBuy.textContent = fmtMoney(avgBuy);
+        els.posAvgBuy.textContent = fmtMoney(avgNet);
+        els.posAvgGross.textContent = `ללא עמלות: ${fmtMoney(avgGross)}`;
         els.posTotalCost.textContent = fmtMoney(totalCost);
+        els.posNetInHand.textContent = `נטו ביד: ${fmtMoney(netInHand)}`;
         els.posProfitDisplay.textContent = fmtMoney(posProfit, true);
         els.posProfitDisplay.className = `text-2xl font-extrabold num-ltr ${isProfit ? 'text-emerald-400' : 'text-rose-400'}`;
         els.posRoiBadge.textContent = fmtPct(posRoi);
         els.posRoiBadge.className = `text-xs font-bold px-2.5 py-0.5 rounded-full num-ltr ${isProfit ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400'}`;
+
+        const ilsRate = num(els.inputUsdIls.value) || 3.31;
+        let histCostIls = 0;
+        filteredTrades.forEach(t => {
+          const tCost = Number(t.totalBuy) || ((Number(t.shares) || 0) * (Number(t.buyPrice) || 0));
+          const tRate = (Number(t.buyUsdIls) && Number(t.buyUsdIls) > 0) ? Number(t.buyUsdIls) : ilsRate;
+          histCostIls += tCost * tRate;
+        });
+        const taxCostBasisUsd = (totalShares > 0 && ilsRate > 0) ? (histCostIls / ilsRate) / totalShares : avgNet;
+        const currValIls = netProceedsBeforeTax * ilsRate;
+        const capGainIls = currValIls - histCostIls;
+        const theoTaxIls = capGainIls * (Math.min(100, num(els.taxRate.value)) / 100);
+        const actualTaxPayableIls = (state.taxEnabled && theoTaxIls > 0) ? theoTaxIls : 0;
+        const realNetInHandIls = Math.max(0, currValIls - actualTaxPayableIls);
+
+        if (state.ilsEnabled && state.currency === '$') {
+          els.posIlsBar.classList.remove('hidden');
+          els.posIlsRate.textContent = ilsRate.toFixed(2);
+          const ilsHand = realNetInHandIls.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          const ilsEconProf = ((netProceedsBeforeTax - totalCost) * ilsRate - actualTaxPayableIls).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          els.posIlsVal.textContent = `₪${ilsHand} (${posProfit >= 0 ? '+' : ''}₪${ilsEconProf})`;
+          els.posTaxCostBasis.textContent = `$${taxCostBasisUsd.toFixed(2)}`;
+          els.posTaxShield.textContent = `${theoTaxIls < 0 ? 'מגן ' : ''}₪${theoTaxIls.toFixed(2)}`;
+        } else {
+          els.posIlsBar.classList.add('hidden');
+        }
       }
 
       function renderHistory() {
@@ -1269,7 +1405,7 @@
       }
 
       // Live Calc Inputs
-      [els.symbol, els.buyPrice, els.qty, els.investAmount, els.sellPrice, els.buyFee, els.sellFee, els.taxRate]
+      [els.symbol, els.buyPrice, els.qty, els.investAmount, els.sellPrice, els.buyFee, els.sellFee, els.taxRate, els.inputUsdIls, els.inputBuyUsdIls]
         .forEach(input => input.addEventListener('input', () => {
           renderCalc();
           savePrefs();
@@ -1305,6 +1441,29 @@
         state.advancedOpen = !state.advancedOpen;
         els.advancedPanel.classList.toggle('hidden', !state.advancedOpen);
         els.advancedChevron.style.transform = state.advancedOpen ? 'rotate(180deg)' : 'rotate(0deg)';
+      });
+
+      // Bank Fees Preset (0.1% min $10 clearing + correspondent est)
+      els.applyBankFeesBtn.addEventListener('click', () => {
+        const d = getCalcData();
+        const rawBuy = d.buyPrice * d.shares;
+        const rawSell = d.sellPrice * d.shares;
+        const calcFee = (amt) => amt > 0 ? Number((Math.max(10, amt * 0.001) + Math.max(3, amt * 0.0025)).toFixed(2)) : 0;
+        els.buyFee.value = calcFee(rawBuy);
+        els.sellFee.value = calcFee(rawSell);
+        renderCalc();
+        savePrefs();
+        showToast('חושבו עמלות בנק משוערות (סליקה + קורספונדנט)');
+      });
+
+      // ILS Toggle
+      els.toggleIlsBtn.addEventListener('click', () => {
+        state.ilsEnabled = !state.ilsEnabled;
+        els.toggleIlsBtn.setAttribute('aria-pressed', String(state.ilsEnabled));
+        els.toggleIlsBtn.className = `w-11 h-6 rounded-full relative transition-colors ${state.ilsEnabled ? 'bg-sky-500' : 'bg-slate-700'}`;
+        els.toggleIlsKnob.style.transform = state.ilsEnabled ? 'translateX(-20px)' : 'translateX(0)';
+        renderCalc();
+        renderHistory();
       });
 
       // Tax Toggle
@@ -1423,6 +1582,125 @@
         }
       });
 
+      els.posSellFee.addEventListener('input', () => {
+        const sym = state.selectedSymbolFilter;
+        if (sym !== 'ALL') {
+          const filtered = state.trades.filter(t => (t.symbol || '').trim().toUpperCase() === sym);
+          updatePositionSummary(filtered);
+        }
+      });
+
+      // Bank XLSX Importer (Perut.xlsx)
+      const BANK_NAME_TO_SYMBOL = {
+        'PLAYTIKA HOLDIN': 'PLTK',
+        'NVIDIA CORP': 'NVDA',
+        'ARCHER AVIATION': 'ACHR',
+        'XPENG INC - ADR': 'XPEV',
+        'NIO INC - ADR': 'NIO',
+        'BLINK CHANGING': 'BLNK'
+      };
+
+      function parseExcelDate(val) {
+        if (!val) return new Date().toISOString().slice(0, 10);
+        if (typeof val === 'number' && typeof XLSX !== 'undefined' && XLSX.SSF) {
+          const d = XLSX.SSF.parse_date_code(val);
+          if (d) return `${d.y}-${String(d.m).padStart(2, '0')}-${String(d.d).padStart(2, '0')}`;
+        }
+        const str = String(val).trim();
+        const m = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+        if (m) {
+          const yr = m[3].length === 2 ? '20' + m[3] : m[3];
+          return `${yr}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+        }
+        return str.slice(0, 10);
+      }
+
+      els.importXlsxBtn.addEventListener('click', () => {
+        els.importXlsxFile.value = '';
+        els.importXlsxFile.click();
+      });
+
+      els.importXlsxFile.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file || typeof XLSX === 'undefined') {
+          showToast('ספריית האקסל לא נטענה');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const data = new Uint8Array(ev.target.result);
+            const wb = XLSX.read(data, { type: 'array' });
+            const ws = wb.Sheets[wb.SheetNames[0]];
+            const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null });
+            const headerIdx = rows.findIndex(r => Array.isArray(r) && r.some(c => String(c || '').includes('שם נייר')));
+            if (headerIdx === -1) throw new Error('Header not found');
+
+            const headers = rows[headerIdx].map(h => String(h || '').trim());
+            const idxDate = headers.findIndex(h => h.includes('תאריך פעולה'));
+            const idxName = headers.findIndex(h => h.includes('שם נייר'));
+            const idxType = headers.findIndex(h => h.includes('סוג פעולה'));
+            const idxQty = headers.findIndex(h => h === 'כמות');
+            const idxPrice = headers.findIndex(h => h.includes('שער פעולה'));
+            const idxClearFee = headers.findIndex(h => h.includes('סליקה'));
+            const idxNet = headers.findIndex(h => h.includes('כספי-נטו'));
+            const idxCorrFee = headers.findIndex(h => h.includes('קורספונדנט'));
+
+            let imported = 0;
+            const existingIds = new Set(state.trades.map(t => String(t.id)));
+            for (let i = headerIdx + 1; i < rows.length; i++) {
+              const r = rows[i];
+              if (!r || !r[idxName]) continue;
+              const actionType = String(r[idxType] || '').trim();
+              if (actionType !== 'קניה') continue;
+
+              const name = String(r[idxName]).trim();
+              const sym = BANK_NAME_TO_SYMBOL[name.toUpperCase()] || name.split(' ')[0].toUpperCase();
+              const shares = Math.abs(Number(r[idxQty]) || 0);
+              const buyPrice = Number(r[idxPrice]) || 0;
+              if (shares <= 0 || buyPrice <= 0) continue;
+
+              const clearFee = Math.abs(Number(r[idxClearFee]) || 0);
+              const corrFee = Math.abs(Number(r[idxCorrFee]) || 0);
+              const buyFee = Number((clearFee + corrFee).toFixed(2));
+              const totalBuy = r[idxNet] ? Math.abs(Number(r[idxNet])) : Number((shares * buyPrice + buyFee).toFixed(2));
+              const dateStr = parseExcelDate(r[idxDate]);
+              const tradeId = `bank_${sym}_${dateStr}_${shares}_${buyPrice}`.replace(/[^a-zA-Z0-9_]/g, '');
+
+              if (!existingIds.has(tradeId)) {
+                existingIds.add(tradeId);
+                state.trades.push({
+                  id: tradeId,
+                  symbol: sym,
+                  date: dateStr,
+                  currency: '$',
+                  shares,
+                  buyPrice,
+                  sellPrice: buyPrice,
+                  buyFee,
+                  sellFee: 0,
+                  totalFees: buyFee,
+                  totalBuy,
+                  totalSell: shares * buyPrice,
+                  taxAmount: 0,
+                  netProfit: Number((shares * buyPrice - totalBuy).toFixed(2)),
+                  grossRoi: 0,
+                  netRoi: totalBuy > 0 ? Number((((shares * buyPrice - totalBuy) / totalBuy) * 100).toFixed(2)) : 0,
+                  breakeven: shares > 0 ? Number((totalBuy / shares).toFixed(4)) : 0
+                });
+                imported += 1;
+              }
+            }
+            saveTradesToStorage();
+            renderHistory();
+            showToast(`יובאו ${imported} עסקאות קנייה מהבנק`);
+          } catch (err) {
+            showToast('שגיאה בקריאת קובץ האקסל');
+          }
+        };
+        reader.readAsArrayBuffer(file);
+      });
+
       els.posFetchLiveBtn.addEventListener('click', async () => {
         const sym = state.selectedSymbolFilter;
         if (sym === 'ALL') return;
@@ -1465,6 +1743,7 @@
             els.sellPrice.value = trade.sellPrice;
             els.buyFee.value = trade.buyFee || 0;
             els.sellFee.value = trade.sellFee || 0;
+            els.inputBuyUsdIls.value = trade.buyUsdIls || '';
             setEditMode(trade.id);
             switchTab('calc');
             renderCalc();
